@@ -1,5 +1,17 @@
 # Feature History
 
+## 2026-11-28 — Cloud Sync Video Publik (GitHub), Auto-Tampil Tanpa Klik & Anti-Duplikat SHA-256
+- **Backup Video ke GitHub Cloud Publik:** Penambahan kartu **Cloud Video Publik** di `Pengaturan → Cloud Sync (GitHub)` (default repo `suhaimitoamy/Amy-fx`, branch `cloud-videos`, max 50 MB/video), dukungan `Auto-Backup Video Baru`, tombol `Backup Semua` di Pengaturan, tombol `☁ Backup` di header tab Video, serta tombol `↑ Cloud` dan hapus Cloud khusus pemilik (yang mengonfigurasi PAT).
+- **Distribusi Publik Otomatis Tanpa Klik & Tanpa Token:** Semua pengguna aplikasi langsung melihat dan memutar video yang telah di-backup ke Cloud otomatis saat membuka tab `Video` (dengan badge `☁ Cloud` / `✓ Cloud`) tanpa perlu memasukkan token GitHub atau menekan tombol muat Cloud.
+- **Anti-Duplikat Lokal & Cloud (SHA-256):** Pemeriksaan sidik jari isi file SHA-256 (plus cek path Cloud serta nama + ukuran) otomatis menolak video duplikat saat upload lokal maupun backup Cloud, termasuk jika file yang sama diganti namanya.
+
+## 2026-11-28 — Upgrade Candle Replay Pro Ala TradingView (5 Fitur Utama, Tanpa Nomor 5)
+- **Intra-Bar Stepping & Evaluasi M1 Sub-Candle:** Pilihan granularity langkah (`Bar`, `M1`, `M5`, `M15`) untuk melihat pembentukan wick/body secara realistis tanpa future-leak, lengkap dengan evaluasi SL/TP berbasis urutan kronologis M1.
+- **Split-Screen 2 Timeframe Sinkron:** Mode `Split 2 TF` (berdampingan di desktop, bertumpuk di mobile) dengan kontrol timeframe sekunder independen, kursor replay sinkron, serta garis order dan marker bersama.
+- **Interaksi Order Langsung di Chart, STOP Order & Edit SL/TP:** Drag pill Entry/SL/TP langsung di chart dengan readout live `$ / R / pips` dan tombol `×` tutup cepat, klik-kanan menu konteks di chart, tipe order `STOP`, editor `Edit SL/TP` inline di kartu posisi aktif, serta pengaturan default `SL $` / `TP $` di bar 1-Klik.
+- **Marker Trade Zero-Future-Leak & Auto-Pause Event Toast:** Marker segitiga entry (`B`/`S`), garis putus-putus diagonal Entry→Exit, dan label hasil `R` yang hanya tampil `<= cursor`, plus fitur `Auto-Pause` (aktif default) dengan notifikasi toast otomatis saat Fill/TP/SL/BE.
+- **Layout Lebar & Kontinuitas Lintas Bulan:** Panel order bisa dilipat (`Panel` / shortcut `P`), workspace hingga `1600px`, laci `Riwayat Sesi` collapsible, sumber gabungan semua bulan (`XAUUSD · Gabungan Semua Bulan`), dan perpindahan dataset lintas bulan tanpa menutup posisi aktif.
+
 ## 2026-11-28 — Kompas Bias 3-TF Interaktif, Tangga Harga Vertikal Dealing Range & Poles Visual Rencana Eksekusi POI
 - **Visualisasi Interaktif Mapping (`apps/mapping/js/ict-workspace/mapping-visuals.js`, `dashboard-v2.js`, `apps/mapping/index.html`, `apps/mapping/css/ict-dashboard-v2.css`, `tests/mapping-visuals.test.mjs`):** Menghadirkan Kompas Bias 3-TF SVG interaktif (jarum berbobot `H1/M15/M5`, busur & tab TF klik, ADR Energy Bar) di card `XAU/USD Live`, Tangga Harga Vertikal Interaktif SVG (zona OTE Sell/Buy, No-Trade EQ, pin harga live, plot POI BUY/SELL aktif, toggle `M15 | PDL–PDH`, inspektor klik) di card `Dealing Range`, serta penyegaran tata letak & tipografi card `Rencana Eksekusi POI` dengan paritas penuh Dark & Light Mode pada Desktop dan Mobile.
 
