@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1795949039241,
+  "updatedAt": 1795961393722,
   "description": "Offline fallback market snapshot for XAU/USD (TwelveData 429 mitigasi)",
   "snapshots": {
     "XAU_USD_1min": [

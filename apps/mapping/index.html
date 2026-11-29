@@ -165,10 +165,10 @@
           </div>
         </div>
 
-        <!-- Interactive 3-TF Institutional Bias Compass -->
-        <div class="hero-compass-stage" aria-label="Kompas Bias 3 Timeframe">
+        <!-- Precision Wilder RSI(14) M15 Gauge + 3-TF Structure Selector -->
+        <div class="hero-compass-stage" aria-label="Gauge RSI(14) M15 dan Struktur 3 Timeframe">
           <div class="hero-compass-dial" id="hero-bias-compass-svg"></div>
-          <div class="hero-compass-caption" id="hero-compass-caption">Menyelaraskan struktur H1 · M15 · M5…</div>
+          <div class="hero-compass-caption" id="hero-compass-caption">Menghitung RSI(14) M15 · H1 · M15 · M5…</div>
 
           <!-- Interactive TF Selector Strip (Tap H1 / M15 / M5) -->
           <div class="hero-tf-tabs" id="hero-tf-tabs" role="tablist" aria-label="Pilih timeframe struktur">
@@ -220,7 +220,7 @@
         </div>
       </article>
 
-      <!-- Dealing Range Aktif — Interactive Vertical Price Ladder -->
+      <!-- Dealing Range Aktif — Chart Khusus Dealing Range (Lightweight Charts) -->
       <article id="card-dealing-range" class="cockpit-card dr-card" aria-label="Dealing Range Aktif">
         <div class="cockpit-card-head dr-card-head">
           <div class="cockpit-card-title">
@@ -232,33 +232,45 @@
               <button type="button" id="dr-mode-m15" class="dr-mode-btn is-active" data-dr-mode="M15" aria-pressed="true">M15</button>
               <button type="button" id="dr-mode-major" class="dr-mode-btn" data-dr-mode="MAJOR" aria-pressed="false">PDL–PDH</button>
             </div>
+            <button type="button" id="dr-chart-reset" class="dr-reset-btn" title="Reset fokus chart Dealing Range" aria-label="Reset fokus chart Dealing Range">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+            </button>
             <span id="dr-scope-badge" class="cockpit-meta-tag"><span id="dr-pct-tag">50%</span></span>
           </div>
         </div>
 
-        <!-- Interactive Vertical Institutional Price Ladder SVG -->
-        <div class="dr-ladder-stage" aria-label="Peta Harga Vertikal Dealing Range">
-          <div id="dr-ladder-svg" class="dr-ladder-svg-wrap"></div>
+        <!-- Dedicated TradingView Lightweight Charts Dealing Range Stage -->
+        <div class="dr-chart-stage" aria-label="Chart Dealing Range Interaktif">
+          <div id="dr-chart-hud" class="dr-chart-hud" aria-live="off"></div>
+          <div id="dr-chart" class="dr-chart-canvas" data-chart-canvas="dealing-range" aria-label="Chart candlestick XAU/USD khusus Dealing Range"></div>
         </div>
 
         <!-- Hidden compat spans for downstream readers -->
         <span id="dr-ssl-val" hidden>—</span>
         <span id="dr-eq-val" hidden>—</span>
         <span id="dr-bsl-val" hidden>—</span>
+        <span id="no-trade-label" hidden>No-Trade EQ: —</span>
+        <span id="dr-major-range" hidden>—</span>
+        <span id="dr-major-eq" hidden>—</span>
 
         <!-- Interactive Status / Zone Inspector Readout -->
         <div class="dr-status-badge zone-eq" id="dr-status-badge" aria-live="polite">
           Menghitung posisi zona…
         </div>
 
-        <!-- Compact Footer: No-Trade EQ + PDL–PDH Context -->
-        <div class="dr-footer-meta">
-          <div class="no-trade-zone-badge dr-notrade-row" id="no-trade-label">
-            No-Trade EQ: Menghitung…
+        <!-- Clean 3-Column Tabular Metrics Strip: Lebar Range · Ke BSL/PDH · Ke SSL/PDL -->
+        <div class="dr-metrics-strip" aria-label="Metrik Jarak Likuiditas Dealing Range">
+          <div class="dr-metric-cell">
+            <span class="dr-metric-lbl" id="dr-metric-width-lbl">Lebar Range</span>
+            <span class="dr-metric-num" id="dr-metric-width">—</span>
           </div>
-          <div id="dr-major-context" class="dr-major-row">
-            <span>PDL–PDH: <strong id="dr-major-range">—</strong></span>
-            <span>EQ Mayor: <strong id="dr-major-eq">—</strong></span>
+          <div class="dr-metric-cell">
+            <span class="dr-metric-lbl" id="dr-metric-high-lbl">Ke BSL</span>
+            <span class="dr-metric-num is-sell" id="dr-metric-high-val">—</span>
+          </div>
+          <div class="dr-metric-cell">
+            <span class="dr-metric-lbl" id="dr-metric-low-lbl">Ke SSL</span>
+            <span class="dr-metric-num is-buy" id="dr-metric-low-val">—</span>
           </div>
         </div>
       </article>

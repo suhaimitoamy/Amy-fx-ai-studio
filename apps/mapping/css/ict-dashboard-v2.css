@@ -4560,7 +4560,117 @@ body.amyfx-module--mapping button.hero-tf-tab.is-active {
   margin-top: auto;
 }
 
-/* ── 2. Dealing Range: Interactive Vertical Price Ladder ── */
+/* ── 1b. Precision Wilder RSI(14) M15 Gauge Styles ── */
+.rsi-gauge-svg .rsi-arc {
+  fill: none;
+  stroke-width: 10.5;
+  stroke-linecap: butt;
+  transition: stroke 0.25s ease, opacity 0.25s ease;
+}
+.rsi-gauge-svg .rsi-arc--os {
+  stroke: rgba(16, 185, 129, 0.28);
+}
+.rsi-gauge-svg .rsi-arc--os.is-hot {
+  stroke: rgba(16, 185, 129, 0.72);
+}
+.rsi-gauge-svg .rsi-arc--mid {
+  stroke: rgba(148, 163, 184, 0.20);
+}
+.rsi-gauge-svg .rsi-arc--ob {
+  stroke: rgba(239, 68, 68, 0.28);
+}
+.rsi-gauge-svg .rsi-arc--ob.is-hot {
+  stroke: rgba(239, 68, 68, 0.72);
+}
+
+.rsi-gauge-svg .rsi-inner-track {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.12);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+.rsi-gauge-svg .rsi-inner-fill {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  transition: stroke 0.25s ease;
+}
+.rsi-gauge-svg .rsi-fill--bull,
+.rsi-gauge-svg .rsi-fill--os { stroke: var(--ck-buy); }
+.rsi-gauge-svg .rsi-fill--bear,
+.rsi-gauge-svg .rsi-fill--ob { stroke: var(--ck-sell); }
+.rsi-gauge-svg .rsi-fill--neutral { stroke: var(--ck-gold); }
+
+.rsi-gauge-svg .rsi-tick {
+  stroke: rgba(148, 163, 184, 0.34);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.rsi-gauge-svg .rsi-tick--os { stroke: var(--ck-buy); stroke-width: 1.5; }
+.rsi-gauge-svg .rsi-tick--mid { stroke: var(--ck-gold); stroke-width: 1.6; }
+.rsi-gauge-svg .rsi-tick--ob { stroke: var(--ck-sell); stroke-width: 1.5; }
+
+.rsi-gauge-svg .rsi-scale-lbl {
+  font-family: var(--ck-mono);
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--ck-muted);
+}
+.rsi-gauge-svg .rsi-scale--os { fill: var(--ck-buy-text); }
+.rsi-gauge-svg .rsi-scale--mid { fill: var(--ck-gold); }
+.rsi-gauge-svg .rsi-scale--ob { fill: var(--ck-sell-text); }
+
+.rsi-gauge-svg .rsi-zone-tag {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.rsi-gauge-svg .rsi-zone-tag--os { fill: var(--ck-buy-text); opacity: 0.9; }
+.rsi-gauge-svg .rsi-zone-tag--ob { fill: var(--ck-sell-text); opacity: 0.9; }
+
+.rsi-gauge-svg .rsi-pointer-tick {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.rsi-gauge-svg .rsi-pointer-dot {
+  stroke: #0c1320;
+  stroke-width: 1.8;
+}
+.rsi-gauge-svg .rsi-needle--bull,
+.rsi-gauge-svg .rsi-needle--os { stroke: var(--ck-buy); fill: var(--ck-buy); }
+.rsi-gauge-svg .rsi-needle--bear,
+.rsi-gauge-svg .rsi-needle--ob { stroke: var(--ck-sell); fill: var(--ck-sell); }
+.rsi-gauge-svg .rsi-needle--neutral { stroke: var(--ck-gold); fill: var(--ck-gold); }
+
+.rsi-gauge-svg .rsi-hub--bull,
+.rsi-gauge-svg .rsi-hub--os { fill: var(--ck-buy); }
+.rsi-gauge-svg .rsi-hub--bear,
+.rsi-gauge-svg .rsi-hub--ob { fill: var(--ck-sell); }
+.rsi-gauge-svg .rsi-hub--neutral { fill: var(--ck-gold); }
+
+.rsi-gauge-svg .rsi-readout-val {
+  font-family: var(--ck-mono);
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+.rsi-gauge-svg .rsi-val--bull,
+.rsi-gauge-svg .rsi-val--os { fill: var(--ck-buy-text); }
+.rsi-gauge-svg .rsi-val--bear,
+.rsi-gauge-svg .rsi-val--ob { fill: var(--ck-sell-text); }
+.rsi-gauge-svg .rsi-val--neutral { fill: var(--ck-text); }
+
+.rsi-gauge-svg .rsi-readout-kicker {
+  font-family: var(--ck-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  fill: var(--ck-muted);
+}
+
+/* ── 2. Dealing Range: Mini Institutional Chart-Canvas ── */
 .dr-card-head {
   margin-bottom: 10px;
 }
@@ -4603,19 +4713,97 @@ body.amyfx-module--ict .dr-mode-btn:disabled {
   cursor: not-allowed;
 }
 
+body.amyfx-module--ict .dr-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--ck-surface-inset);
+  border: 1px solid var(--ck-border-subtle);
+  color: var(--ck-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+body.amyfx-module--ict .dr-reset-btn:hover {
+  color: var(--ck-gold);
+  border-color: var(--ck-gold-border);
+  background: var(--ck-gold-bg);
+}
+
+/* Dedicated TradingView Lightweight Charts Dealing Range Stage (Paritas Chart Gold) */
+.dr-chart-stage {
+  position: relative;
+  flex: 1 1 318px;
+  min-height: 318px;
+  margin-bottom: 10px;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid var(--ck-border-subtle);
+  background: #06090F;
+  isolation: isolate;
+}
+.dr-chart-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.dr-chart-canvas tr:first-child td:last-child,
+.dr-chart-canvas tr:first-child td:last-child canvas {
+  touch-action: none !important;
+}
+.dr-chart-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.dr-chart-hud {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  z-index: 4;
+  pointer-events: none;
+  font-family: var(--ck-mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  color: rgba(226, 232, 240, 0.88);
+  background: rgba(6, 9, 15, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 6px;
+  padding: 2px 7px;
+  max-width: calc(100% - 82px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dr-chart-hud:empty {
+  display: none;
+}
+
 .dr-ladder-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 6px 4px;
+  padding: 8px 6px 4px;
   margin-bottom: 10px;
   border-radius: 14px;
-  background: var(--ck-surface-inset);
+  background: linear-gradient(180deg, rgba(11, 18, 32, 0.72) 0%, rgba(15, 23, 42, 0.52) 100%);
   border: 1px solid var(--ck-border-subtle);
 }
 .dr-ladder-svg-wrap {
   width: 100%;
-  max-width: 344px;
+  max-width: 100%;
 }
 .dealing-ladder-svg {
   width: 100%;
@@ -4624,199 +4812,326 @@ body.amyfx-module--ict .dr-mode-btn:disabled {
   overflow: visible;
 }
 
-.dealing-ladder-svg .dl-shaft-bg {
-  fill: rgba(15, 23, 42, 0.36);
+.dealing-chart-svg .dl-chart-bg {
+  fill: rgba(9, 14, 26, 0.78);
 }
-.dealing-ladder-svg .dl-shaft-border {
+.dealing-chart-svg .dl-chart-border {
   fill: none;
-  stroke: var(--ck-border);
-  stroke-width: 1.2;
+  stroke: rgba(148, 163, 184, 0.18);
+  stroke-width: 1;
 }
-.dealing-ladder-svg .dl-zone-premium {
-  fill: rgba(239, 68, 68, 0.08);
+.dealing-chart-svg .dl-grid-v {
+  stroke: rgba(148, 163, 184, 0.08);
+  stroke-width: 1;
+  stroke-dasharray: 2.5 3.5;
 }
-.dealing-ladder-svg .dl-zone-discount {
-  fill: rgba(16, 185, 129, 0.08);
+.dealing-chart-svg .dl-axis-divider {
+  stroke: rgba(148, 163, 184, 0.16);
+  stroke-width: 1;
+}
+.dealing-chart-svg .dl-axis-tick {
+  stroke-width: 1.4;
+}
+.dealing-chart-svg .dl-axis-tick--high { stroke: var(--ck-sell); }
+.dealing-chart-svg .dl-axis-tick--eq { stroke: var(--ck-gold); }
+.dealing-chart-svg .dl-axis-tick--low { stroke: var(--ck-buy); }
+
+.dealing-chart-svg .dl-zone-premium {
+  fill: url(#dl-premium-grad);
+}
+.dealing-chart-svg .dl-zone-discount {
+  fill: url(#dl-discount-grad);
 }
 
-.dealing-ladder-svg .dl-hit-zone {
+.dealing-chart-svg .dl-hit-zone {
   cursor: pointer;
   outline: none;
 }
-.dealing-ladder-svg .dl-edge-hit {
+.dealing-chart-svg .dl-edge-hit {
   fill: transparent;
 }
-.dealing-ladder-svg .dl-ote-sell {
-  fill: rgba(239, 68, 68, 0.16);
-  stroke: rgba(248, 113, 113, 0.36);
-  stroke-width: 1;
+.dealing-chart-svg .dl-ote-sell {
+  fill: rgba(239, 68, 68, 0.13);
+  stroke: rgba(248, 113, 113, 0.28);
+  stroke-width: 0.85;
+  stroke-dasharray: 3 3;
   transition: fill 0.18s ease, stroke-width 0.18s ease;
 }
-.dealing-ladder-svg .dl-ote-buy {
-  fill: rgba(16, 185, 129, 0.16);
-  stroke: rgba(52, 211, 153, 0.36);
-  stroke-width: 1;
+.dealing-chart-svg .dl-ote-buy {
+  fill: rgba(16, 185, 129, 0.13);
+  stroke: rgba(52, 211, 153, 0.28);
+  stroke-width: 0.85;
+  stroke-dasharray: 3 3;
   transition: fill 0.18s ease, stroke-width 0.18s ease;
 }
-.dealing-ladder-svg .dl-hit-zone:hover .dl-ote-sell,
-.dealing-ladder-svg .dl-hit-zone.is-selected .dl-ote-sell {
-  fill: rgba(239, 68, 68, 0.28);
-  stroke-width: 1.6;
+.dealing-chart-svg .dl-hit-zone:hover .dl-ote-sell,
+.dealing-chart-svg .dl-hit-zone.is-selected .dl-ote-sell {
+  fill: rgba(239, 68, 68, 0.24);
+  stroke: rgba(248, 113, 113, 0.62);
+  stroke-width: 1.25;
 }
-.dealing-ladder-svg .dl-hit-zone:hover .dl-ote-buy,
-.dealing-ladder-svg .dl-hit-zone.is-selected .dl-ote-buy {
-  fill: rgba(16, 185, 129, 0.28);
-  stroke-width: 1.6;
+.dealing-chart-svg .dl-hit-zone:hover .dl-ote-buy,
+.dealing-chart-svg .dl-hit-zone.is-selected .dl-ote-buy {
+  fill: rgba(16, 185, 129, 0.24);
+  stroke: rgba(52, 211, 153, 0.62);
+  stroke-width: 1.25;
 }
 
-.dealing-ladder-svg .dl-band-label {
-  font-size: 9px;
+.dealing-chart-svg .dl-halo-txt {
+  paint-order: stroke;
+  stroke: rgba(9, 14, 26, 0.90);
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
+}
+
+.dealing-chart-svg .dl-band-label {
+  font-family: var(--ck-mono);
+  font-size: 8.5px;
   font-weight: 750;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  opacity: 0.94;
 }
-.dealing-ladder-svg .dl-band-label--sell { fill: var(--ck-sell-text); }
-.dealing-ladder-svg .dl-band-label--buy { fill: var(--ck-buy-text); }
+.dealing-chart-svg .dl-band-label--sell { fill: var(--ck-sell-text); }
+.dealing-chart-svg .dl-band-label--buy { fill: var(--ck-buy-text); }
 
-.dealing-ladder-svg .dl-notrade-fill {
-  fill: rgba(245, 196, 81, 0.12);
+.dealing-chart-svg .dl-notrade-fill {
+  fill: rgba(245, 196, 81, 0.10);
 }
-.dealing-ladder-svg .dl-hatch-line {
-  stroke: rgba(245, 196, 81, 0.28);
-  stroke-width: 1.2;
+.dealing-chart-svg .dl-hatch-line {
+  stroke: rgba(245, 196, 81, 0.22);
+  stroke-width: 1.1;
 }
-.dealing-ladder-svg .dl-eq-line {
+.dealing-chart-svg .dl-eq-line {
   stroke: var(--ck-gold);
-  stroke-width: 1.2;
+  stroke-width: 1.15;
   stroke-dasharray: 4 3;
 }
-.dealing-ladder-svg .dl-eq-inner-label {
-  font-size: 9px;
+.dealing-chart-svg .dl-eq-inner-label {
+  font-family: var(--ck-mono);
+  font-size: 8.5px;
   font-weight: 750;
+  letter-spacing: 0.04em;
   fill: var(--ck-gold);
 }
 
-.dealing-ladder-svg .dl-bound-line {
-  stroke-width: 1.6;
+/* Candlesticks Layer (TradingView Pro Look) */
+.dealing-chart-svg .dl-candle--bull .dl-wick {
+  stroke: #10b981;
+  stroke-width: 1.15;
 }
-.dealing-ladder-svg .dl-bound-line--high { stroke: var(--ck-sell); }
-.dealing-ladder-svg .dl-bound-line--low { stroke: var(--ck-buy); }
-.dealing-ladder-svg .dl-bound-line.is-swept { stroke-dasharray: 4 3; }
+.dealing-chart-svg .dl-candle--bull .dl-body {
+  fill: rgba(16, 185, 129, 0.88);
+  stroke: #34d399;
+  stroke-width: 0.4;
+}
+.dealing-chart-svg .dl-candle--bear .dl-wick {
+  stroke: #ef4444;
+  stroke-width: 1.15;
+}
+.dealing-chart-svg .dl-candle--bear .dl-body {
+  fill: rgba(239, 68, 68, 0.88);
+  stroke: #f87171;
+  stroke-width: 0.4;
+}
+.dealing-chart-svg .dl-candle.is-last .dl-body {
+  fill-opacity: 1;
+  stroke-width: 0.8;
+}
 
-.dealing-ladder-svg .dl-bound-tag {
-  font-size: 9.5px;
+.dealing-chart-svg .dl-bound-line {
+  stroke-width: 1.45;
+}
+.dealing-chart-svg .dl-bound-line--high { stroke: var(--ck-sell); }
+.dealing-chart-svg .dl-bound-line--low { stroke: var(--ck-buy); }
+.dealing-chart-svg .dl-bound-line.is-swept { stroke-dasharray: 5 3; }
+
+.dealing-chart-svg .dl-bound-tag {
+  font-family: var(--ck-mono);
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
-.dealing-ladder-svg .dl-bound-tag--high { fill: var(--ck-sell-text); }
-.dealing-ladder-svg .dl-bound-tag--low { fill: var(--ck-buy-text); }
+.dealing-chart-svg .dl-bound-tag--high { fill: var(--ck-sell-text); }
+.dealing-chart-svg .dl-bound-tag--low { fill: var(--ck-buy-text); }
 
-/* Active BUY / SELL POI markers inside ladder */
-.dealing-ladder-svg .dl-poi--buy .dl-poi-band {
-  fill: rgba(16, 185, 129, 0.24);
-  stroke: rgba(52, 211, 153, 0.55);
-  stroke-width: 0.9;
+.dealing-chart-svg .dl-canvas-tf {
+  font-family: var(--ck-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  fill: rgba(148, 163, 184, 0.62);
 }
-.dealing-ladder-svg .dl-poi--buy .dl-poi-ce {
+
+/* Active BUY / SELL POI markers inside chart */
+.dealing-chart-svg .dl-poi--buy .dl-poi-band {
+  fill: rgba(16, 185, 129, 0.20);
+  stroke: rgba(52, 211, 153, 0.52);
+  stroke-width: 0.85;
+}
+.dealing-chart-svg .dl-poi--buy .dl-poi-ce {
   stroke: var(--ck-buy);
-  stroke-width: 1.1;
+  stroke-width: 1;
   stroke-dasharray: 2.5 2;
 }
-.dealing-ladder-svg .dl-poi--buy .dl-poi-dot { fill: var(--ck-buy); }
-.dealing-ladder-svg .dl-poi--buy .dl-poi-tag {
-  font-size: 8.5px;
+.dealing-chart-svg .dl-poi--buy .dl-poi-dot { fill: var(--ck-buy); }
+.dealing-chart-svg .dl-poi--buy .dl-poi-tag {
+  font-family: var(--ck-mono);
+  font-size: 8.2px;
   font-weight: 800;
   fill: var(--ck-buy-text);
 }
 
-.dealing-ladder-svg .dl-poi--sell .dl-poi-band {
-  fill: rgba(239, 68, 68, 0.24);
-  stroke: rgba(248, 113, 113, 0.55);
-  stroke-width: 0.9;
+.dealing-chart-svg .dl-poi--sell .dl-poi-band {
+  fill: rgba(239, 68, 68, 0.20);
+  stroke: rgba(248, 113, 113, 0.52);
+  stroke-width: 0.85;
 }
-.dealing-ladder-svg .dl-poi--sell .dl-poi-ce {
+.dealing-chart-svg .dl-poi--sell .dl-poi-ce {
   stroke: var(--ck-sell);
-  stroke-width: 1.1;
+  stroke-width: 1;
   stroke-dasharray: 2.5 2;
 }
-.dealing-ladder-svg .dl-poi--sell .dl-poi-dot { fill: var(--ck-sell); }
-.dealing-ladder-svg .dl-poi--sell .dl-poi-tag {
-  font-size: 8.5px;
+.dealing-chart-svg .dl-poi--sell .dl-poi-dot { fill: var(--ck-sell); }
+.dealing-chart-svg .dl-poi--sell .dl-poi-tag {
+  font-family: var(--ck-mono);
+  font-size: 8.2px;
   font-weight: 800;
   fill: var(--ck-sell-text);
 }
 
-/* Right Price Ruler */
-.dealing-ladder-svg .dl-price-ref {
+/* Right Price Axis */
+.dealing-chart-svg .dl-price-ref {
   font-family: var(--ck-mono);
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
   fill: var(--ck-text-secondary);
   transition: opacity 0.2s ease;
 }
-.dealing-ladder-svg .dl-price-ref--high { fill: var(--ck-sell-text); }
-.dealing-ladder-svg .dl-price-ref--eq { fill: var(--ck-gold); }
-.dealing-ladder-svg .dl-price-ref--low { fill: var(--ck-buy-text); }
-.dealing-ladder-svg .dl-price-ref.is-faded { opacity: 0.22; }
+.dealing-chart-svg .dl-price-ref--high { fill: var(--ck-sell-text); }
+.dealing-chart-svg .dl-price-ref--eq { fill: var(--ck-gold); }
+.dealing-chart-svg .dl-price-ref--low { fill: var(--ck-buy-text); }
+.dealing-chart-svg .dl-price-ref.is-faded { opacity: 0.28; }
 
-/* Live Price Pin & Pointer Tag */
-.dealing-ladder-svg .dl-live-line {
-  stroke-width: 1.8;
-}
-.dealing-ladder-svg .dl-live-pin--bull .dl-live-line { stroke: var(--ck-buy); }
-.dealing-ladder-svg .dl-live-pin--bear .dl-live-line { stroke: var(--ck-sell); }
-.dealing-ladder-svg .dl-live-pin--neutral .dl-live-line { stroke: var(--ck-gold); }
-
-.dealing-ladder-svg .dl-live-dot {
-  stroke: #0c1320;
-  stroke-width: 2;
-}
-.dealing-ladder-svg .dl-live-pin--bull .dl-live-dot,
-.dealing-ladder-svg .dl-live-pin--bull .dl-live-arrow { fill: var(--ck-buy); }
-.dealing-ladder-svg .dl-live-pin--bear .dl-live-dot,
-.dealing-ladder-svg .dl-live-pin--bear .dl-live-arrow { fill: var(--ck-sell); }
-.dealing-ladder-svg .dl-live-pin--neutral .dl-live-dot,
-.dealing-ladder-svg .dl-live-pin--neutral .dl-live-arrow { fill: var(--ck-gold); }
-
-.dealing-ladder-svg .dl-live-tag {
-  fill: #0f172a;
-  stroke-width: 1.4;
-}
-.dealing-ladder-svg .dl-live-pin--bull .dl-live-tag { stroke: var(--ck-buy); }
-.dealing-ladder-svg .dl-live-pin--bear .dl-live-tag { stroke: var(--ck-sell); }
-.dealing-ladder-svg .dl-live-pin--neutral .dl-live-tag { stroke: var(--ck-gold); }
-
-.dealing-ladder-svg .dl-live-val {
+.dealing-chart-svg .dl-fib-tick {
   font-family: var(--ck-mono);
-  font-size: 11px;
+  font-size: 8.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  fill: rgba(148, 163, 184, 0.55);
+  transition: opacity 0.2s ease;
+}
+.dealing-chart-svg .dl-fib-tick.is-faded { opacity: 0.18; }
+
+/* Live Price Dotted Ray & Solid TradingView Flag */
+.dealing-chart-svg .dl-live-line {
+  stroke-width: 1.25;
+  stroke-dasharray: 3 2.5;
+}
+.dealing-chart-svg .dl-live-line--bull { stroke: var(--ck-buy); }
+.dealing-chart-svg .dl-live-line--bear { stroke: var(--ck-sell); }
+.dealing-chart-svg .dl-live-line--neutral { stroke: var(--ck-gold); }
+
+.dealing-chart-svg .dl-live-pulse {
+  stroke: #0b1220;
+  stroke-width: 1.5;
+}
+.dealing-chart-svg .dl-live-dot--bull { fill: var(--ck-buy); }
+.dealing-chart-svg .dl-live-dot--bear { fill: var(--ck-sell); }
+.dealing-chart-svg .dl-live-dot--neutral { fill: var(--ck-gold); }
+
+.dealing-chart-svg .dl-live-pin--bull .dl-live-tag,
+.dealing-chart-svg .dl-live-pin--bull .dl-live-arrow { fill: #059669; }
+.dealing-chart-svg .dl-live-pin--bear .dl-live-tag,
+.dealing-chart-svg .dl-live-pin--bear .dl-live-arrow { fill: #dc2626; }
+.dealing-chart-svg .dl-live-pin--neutral .dl-live-tag,
+.dealing-chart-svg .dl-live-pin--neutral .dl-live-arrow { fill: #b45309; }
+
+.dealing-chart-svg .dl-live-val {
+  font-family: var(--ck-mono);
+  font-size: 9.8px;
   font-weight: 800;
-  fill: #f8fafc;
+  font-variant-numeric: tabular-nums;
+  fill: #ffffff;
 }
-.dealing-ladder-svg .dl-live-pct {
+.dealing-chart-svg .dl-live-pct {
   font-family: var(--ck-mono);
-  font-size: 10px;
-  font-weight: 700;
-  fill: var(--ck-gold);
+  font-size: 8.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  fill: rgba(255, 255, 255, 0.86);
 }
 
-.dr-footer-meta {
+.dealing-chart-svg .dl-axis-foot {
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--ck-muted);
+  opacity: 0.85;
+}
+.dealing-chart-svg .dl-axis-foot--right {
+  font-family: var(--ck-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean 3-Column Dealing Range Telemetry Strip (Zero Redundancy) */
+.dr-metrics-strip {
   margin-top: auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--ck-border-subtle);
+  padding-top: 10px;
   gap: 8px;
 }
-.dr-card .dr-notrade-row {
-  margin: 0;
+.dr-metric-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
+.dr-metric-cell + .dr-metric-cell {
+  border-left: 1px solid var(--ck-border-subtle);
+  padding-left: 10px;
+}
+.dr-metric-lbl {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--ck-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dr-metric-num {
+  font-family: var(--ck-mono);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ck-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dr-metric-num.is-sell { color: var(--ck-sell-text); }
+.dr-metric-num.is-buy { color: var(--ck-buy-text); }
+.dr-metric-num.is-gold { color: var(--ck-gold); }
+
 .dr-status-badge.is-inspecting {
   border-style: dashed;
 }
 
-/* ── Light Mode Parity for Bias Compass & Vertical Price Ladder ── */
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .bias-compass-svg .bc-track {
+/* ── Light Mode Parity for RSI Gauge & Chart-Canvas Dealing Range ── */
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .rsi-gauge-svg .rsi-arc--os {
+  stroke: rgba(5, 150, 105, 0.24);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .rsi-gauge-svg .rsi-arc--mid {
   stroke: rgba(15, 23, 42, 0.11);
 }
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .bias-compass-svg .bc-tick {
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .rsi-gauge-svg .rsi-arc--ob {
+  stroke: rgba(220, 38, 38, 0.24);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .rsi-gauge-svg .rsi-inner-track {
+  stroke: rgba(15, 23, 42, 0.08);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .rsi-gauge-svg .rsi-tick {
   stroke: rgba(15, 23, 42, 0.25);
 }
 :is(html[data-amyfx-theme="light"], html[data-theme="light"]) .bias-compass-svg .bc-hub-outer {
@@ -4826,43 +5141,87 @@ body.amyfx-module--ict .dr-mode-btn:disabled {
 :is(html[data-amyfx-theme="light"], html[data-theme="light"]) .hero-adr-track {
   background: rgba(15, 23, 42, 0.10);
 }
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-shaft-bg {
-  fill: rgba(255, 255, 255, 0.85);
+
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dr-chart-stage {
+  background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.12);
 }
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-zone-premium {
-  fill: rgba(220, 38, 38, 0.06);
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dr-chart-hud {
+  color: #1E293B;
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.12);
 }
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-zone-discount {
-  fill: rgba(5, 150, 105, 0.06);
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dr-ladder-stage {
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.94) 0%, rgba(241, 245, 249, 0.86) 100%);
+  border-color: rgba(15, 23, 42, 0.09);
 }
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-ote-sell {
-  fill: rgba(220, 38, 38, 0.11);
-  stroke: rgba(220, 38, 38, 0.34);
-}
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-ote-buy {
-  fill: rgba(5, 150, 105, 0.11);
-  stroke: rgba(5, 150, 105, 0.34);
-}
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-notrade-fill {
-  fill: rgba(217, 119, 6, 0.10);
-}
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-hatch-line {
-  stroke: rgba(180, 83, 9, 0.26);
-}
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-live-dot {
-  stroke: #ffffff;
-}
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-live-tag {
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-chart-bg {
   fill: #ffffff;
 }
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-live-val {
-  fill: #0f172a;
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-chart-border {
+  stroke: rgba(15, 23, 42, 0.12);
 }
-:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-ladder-svg .dl-live-pct {
-  fill: #b45309;
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-grid-v {
+  stroke: rgba(15, 23, 42, 0.06);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-axis-divider {
+  stroke: rgba(15, 23, 42, 0.12);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-ote-sell {
+  fill: rgba(220, 38, 38, 0.08);
+  stroke: rgba(220, 38, 38, 0.28);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-ote-buy {
+  fill: rgba(5, 150, 105, 0.08);
+  stroke: rgba(5, 150, 105, 0.28);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-notrade-fill {
+  fill: rgba(217, 119, 6, 0.09);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-hatch-line {
+  stroke: rgba(180, 83, 9, 0.22);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-candle--bull .dl-wick {
+  stroke: #059669;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-candle--bull .dl-body {
+  fill: #10b981;
+  stroke: #047857;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-candle--bear .dl-wick {
+  stroke: #dc2626;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-candle--bear .dl-body {
+  fill: #ef4444;
+  stroke: #b91c1c;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-canvas-tf {
+  fill: rgba(71, 85, 105, 0.72);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-fib-tick {
+  fill: rgba(71, 85, 105, 0.70);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .rsi-gauge-svg .rsi-pointer-dot {
+  stroke: #ffffff;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-halo-txt {
+  stroke: rgba(255, 255, 255, 0.94);
+  stroke-width: 3.4px;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dealing-chart-svg .dl-live-pulse {
+  stroke: #ffffff;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dr-metric-num.is-sell {
+  color: #dc2626;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dr-metric-num.is-buy {
+  color: #059669;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) .dr-metric-num.is-gold {
+  color: #b45309;
 }
 
-/* ── Mobile Responsive Rules for Compass & Vertical Ladder ── */
+/* ── Mobile Responsive Rules for RSI Gauge & Chart Dealing Range ── */
 @media (max-width: 600px) {
   .hero-ict-strip--quad {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4877,17 +5236,30 @@ body.amyfx-module--ict .dr-mode-btn:disabled {
     text-align: left;
   }
   .hero-compass-dial {
-    max-width: 262px;
+    max-width: 266px;
   }
-  .dr-ladder-svg-wrap {
-    max-width: 100%;
+  .dr-chart-stage {
+    flex: 0 0 auto;
+    min-height: 292px;
+    height: 292px;
+  }
+  .dr-chart-hud {
+    font-size: 9.2px;
+    padding: 2px 6px;
+  }
+  .dr-ladder-stage {
+    padding: 6px 4px 3px;
+  }
+  .dr-metrics-strip {
+    gap: 6px;
+  }
+  .dr-metric-cell + .dr-metric-cell {
+    padding-left: 7px;
+  }
+  .dr-metric-num {
+    font-size: 12px;
   }
   .poi-level-tile {
     padding: 12px 13px;
   }
 }
-
-
-
-
-

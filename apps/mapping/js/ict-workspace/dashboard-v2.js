@@ -54,6 +54,7 @@ import {
   computeDealingLadderModel,
   renderDealingLadderSvg
 } from './mapping-visuals.js';
+import { createDealingRangeChart } from './dealing-range-chart.js';
 import {
   computeQuantRegime,
   computeEmpiricalEdge,
@@ -143,7 +144,7 @@ import {
     }
   }
 
-  /* ── Interactive Visual Instruments State (3-TF Bias Compass + Vertical Dealing Range Ladder) ── */
+  /* ── Interactive Visual Instruments State (RSI Gauge + Lightweight Charts Dealing Range) ── */
   let selectedCompassTf = 'M15';
   let latestCompassModel = null;
   let drLadderMode = 'M15';
@@ -151,6 +152,7 @@ import {
   let latestLadderInputs = null;
   let latestLadderPois = { buy: null, sell: null };
   let latestDrDefaultStatus = { cls: 'zone-eq', text: 'Menghitung posisi zona…' };
+  let dealingRangeChart = null;
 
   /* ── Riwayat Reaksi & Hasil POI State (180 Hari Detail + Arsip Kalender Permanen + Cloud Sync) ── */
   const historyStorage = typeof window !== 'undefined' ? window.localStorage : null;
@@ -186,6 +188,38 @@ import {
         close: Number(c.close)
       }))
       .filter(c => Number.isFinite(c.time) && Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close));
+  }
+
+  function extractVisualCandles(amy, tf = 'M15', livePrice = NaN) {
+    const upper = String(tf || 'M15').toUpperCase();
+    const rawFromAmy = amy?.chartCandles?.[upper];
+    let rows = Array.isArray(rawFromAmy) && rawFromAmy.length >= 6 ? rawFromAmy : null;
+    if (!rows && typeof window !== 'undefined') {
+      const chartTf = String(window.amyfxLastIndicators?.tf || document.getElementById('timeframe')?.value || 'M15').toUpperCase();
+      if (upper === 'M5' && Array.isArray(window.amyfxLastCandlesM5) && window.amyfxLastCandlesM5.length >= 6) {
+        rows = window.amyfxLastCandlesM5;
+      } else if (chartTf === upper && Array.isArray(window.amyfxLastCandles) && window.amyfxLastCandles.length >= 6) {
+        rows = window.amyfxLastCandles;
+      }
+    }
+    if (!rows) return [];
+    const normalized = rows
+      .map((c, idx) => ({
+        time: Number(c.open_time ?? c.time) || idx,
+        open: Number(c.open),
+        high: Number(c.high),
+        low: Number(c.low),
+        close: Number(c.close)
+      }))
+      .filter(c => Number.isFinite(c.open) && Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close) && c.open > 0);
+    if (normalized.length && Number.isFinite(livePrice) && livePrice > 0) {
+      const last = { ...normalized[normalized.length - 1] };
+      last.close = livePrice;
+      if (livePrice > last.high) last.high = livePrice;
+      if (livePrice < last.low) last.low = livePrice;
+      normalized[normalized.length - 1] = last;
+    }
+    return normalized;
   }
 
   function getDualLayerNextGen(amy, chartNg) {
@@ -420,8 +454,16 @@ import {
     }
     const captionEl = $('hero-compass-caption');
     if (captionEl) {
-      captionEl.textContent = model.alignmentLabel;
-      captionEl.className = `hero-compass-caption is-${model.tone}`;
+      if (model.rsi?.available) {
+        captionEl.textContent = `${model.rsi.shortLabel} · ${model.alignmentLabel}`;
+        const capTone = model.rsi.zone === 'overbought'
+          ? 'bear'
+          : (model.rsi.zone === 'oversold' ? 'bull' : model.rsi.tone);
+        captionEl.className = `hero-compass-caption is-${capTone}`;
+      } else {
+        captionEl.textContent = model.alignmentLabel;
+        captionEl.className = `hero-compass-caption is-${model.tone}`;
+      }
     }
     const segByKey = new Map(model.segments.map(s => [s.key, s]));
     const tabsRoot = $('hero-tf-tabs');
@@ -452,6 +494,22 @@ import {
     }
   }
 
+  function ensureDealingRangeChart() {
+    if (dealingRangeChart) return dealingRangeChart;
+    const host = $('dr-chart');
+    if (!host || typeof window === 'undefined' || !window.LightweightCharts) return null;
+    dealingRangeChart = createDealingRangeChart(host, {
+      onCrosshairChange(info) {
+        const hud = $('dr-chart-hud');
+        if (!hud || !info) return;
+        const pctPart = info.pct !== null ? ` · ${info.pct}%` : '';
+        const modeTag = info.mode === 'MAJOR' ? 'PDL–PDH' : info.tf;
+        hud.textContent = `${modeTag} · O ${fmt(info.open)}  H ${fmt(info.high)}  L ${fmt(info.low)}  C ${fmt(info.close)}${pctPart}`;
+      }
+    });
+    return dealingRangeChart;
+  }
+
   function renderDealingLadderView() {
     const inputs = latestLadderInputs || {};
     const model = computeDealingLadderModel({
@@ -460,9 +518,32 @@ import {
       buyPoi: latestLadderPois.buy,
       sellPoi: latestLadderPois.sell
     });
-    const wrap = $('dr-ladder-svg');
-    if (wrap) {
-      wrap.innerHTML = renderDealingLadderSvg(model, selectedDrZone);
+
+    const drChartInst = ensureDealingRangeChart();
+    if (drChartInst) {
+      const candles = model.mode === 'MAJOR'
+        ? (Array.isArray(inputs.candlesH1) && inputs.candlesH1.length >= 6 ? inputs.candlesH1 : (inputs.candlesM15 || []))
+        : (Array.isArray(inputs.candlesM15) && inputs.candlesM15.length >= 6 ? inputs.candlesM15 : []);
+      drChartInst.update({
+        candles,
+        tf: model.candleTf,
+        mode: model.mode,
+        low: model.low,
+        high: model.high,
+        eq: model.eq,
+        topName: model.topName,
+        botName: model.botName,
+        isBslSwept: model.isBslSwept,
+        isSslSwept: model.isSslSwept,
+        isBullBreakout: model.isBullBreakout,
+        isBearBreakdown: model.isBearBreakdown,
+        buyPoi: latestLadderPois.buy,
+        sellPoi: latestLadderPois.sell,
+        livePrice: model.livePrice
+      });
+    } else {
+      const wrap = $('dr-ladder-svg') || $('dr-chart');
+      if (wrap) wrap.innerHTML = renderDealingLadderSvg(model, selectedDrZone);
     }
 
     const btnM15 = $('dr-mode-m15');
@@ -481,6 +562,47 @@ import {
 
     const pctTag = $('dr-pct-tag');
     if (pctTag) pctTag.textContent = `${model.pct}%`;
+
+    // Populate clean 3-column Dealing Range telemetry strip
+    const widthLblEl = $('dr-metric-width-lbl');
+    const widthValEl = $('dr-metric-width');
+    const highLblEl = $('dr-metric-high-lbl');
+    const highValEl = $('dr-metric-high-val');
+    const lowLblEl = $('dr-metric-low-lbl');
+    const lowValEl = $('dr-metric-low-val');
+
+    if (widthLblEl) widthLblEl.textContent = model.mode === 'MAJOR' ? 'Lebar PDL–PDH' : 'Lebar Range';
+    if (widthValEl) {
+      widthValEl.textContent = Number.isFinite(model.rangeWidth) ? `$${model.rangeWidth.toFixed(2)}` : '—';
+    }
+    if (highLblEl) highLblEl.textContent = `Ke ${model.topName}`;
+    if (highValEl) {
+      if (!Number.isFinite(model.distToHigh)) {
+        highValEl.textContent = '—';
+        highValEl.className = 'dr-metric-num';
+      } else if (model.distToHigh <= 0) {
+        const over = Math.abs(model.distToHigh).toFixed(2);
+        highValEl.textContent = model.isBullBreakout ? `Break +$${over}` : `Tersapu +$${over}`;
+        highValEl.className = 'dr-metric-num is-gold';
+      } else {
+        highValEl.textContent = `+$${model.distToHigh.toFixed(2)}`;
+        highValEl.className = 'dr-metric-num is-sell';
+      }
+    }
+    if (lowLblEl) lowLblEl.textContent = `Ke ${model.botName}`;
+    if (lowValEl) {
+      if (!Number.isFinite(model.distToLow)) {
+        lowValEl.textContent = '—';
+        lowValEl.className = 'dr-metric-num';
+      } else if (model.distToLow >= 0) {
+        const under = Math.abs(model.distToLow).toFixed(2);
+        lowValEl.textContent = model.isBearBreakdown ? `Break -$${under}` : `Tersapu -$${under}`;
+        lowValEl.className = 'dr-metric-num is-gold';
+      } else {
+        lowValEl.textContent = `-$${Math.abs(model.distToLow).toFixed(2)}`;
+        lowValEl.className = 'dr-metric-num is-buy';
+      }
+    }
 
     const badge = $('dr-status-badge');
     if (badge) {
@@ -545,7 +667,7 @@ import {
       });
     }
 
-    // Interactive Vertical Dealing Range Ladder: M15 | PDL–PDH mode switch + clickable zones
+    // Interactive Dealing Range Chart: M15 | PDL–PDH mode switch + Reset Focus button
     const setDrMode = mode => {
       drLadderMode = mode === 'MAJOR' ? 'MAJOR' : 'M15';
       selectedDrZone = null;
@@ -555,28 +677,10 @@ import {
     if (btnDrM15) btnDrM15.addEventListener('click', () => setDrMode('M15'));
     const btnDrMajor = $('dr-mode-major');
     if (btnDrMajor) btnDrMajor.addEventListener('click', () => setDrMode('MAJOR'));
-
-    const ladderWrapEl = $('dr-ladder-svg');
-    if (ladderWrapEl) {
-      const toggleDrZone = zoneKey => {
-        if (!zoneKey) return;
-        selectedDrZone = selectedDrZone === zoneKey ? null : zoneKey;
-        renderDealingLadderView();
-      };
-      ladderWrapEl.addEventListener('click', ev => {
-        const z = ev.target?.closest?.('[data-dr-zone]');
-        if (z) toggleDrZone(z.getAttribute('data-dr-zone'));
-      });
-      ladderWrapEl.addEventListener('keydown', ev => {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          const z = ev.target?.closest?.('[data-dr-zone]');
-          if (z) {
-            ev.preventDefault();
-            toggleDrZone(z.getAttribute('data-dr-zone'));
-          }
-        }
-      });
-    }
+    const btnDrReset = $('dr-chart-reset');
+    if (btnDrReset) btnDrReset.addEventListener('click', () => {
+      ensureDealingRangeChart()?.resetView();
+    });
 
     const openLotFor = plan => {
       if (!plan || !Number.isFinite(plan.entry) || !Number.isFinite(plan.sl)) {
@@ -2154,6 +2258,7 @@ import {
       adrEl.className = `hero-ict-val ${adr.tone}`.trim();
     }
 
+    const m15VisualCandles = extractVisualCandles(amy, 'M15', livePrice);
     latestCompassModel = computeBiasCompassModel({
       h1Dir,
       m15Dir,
@@ -2163,7 +2268,10 @@ import {
       m5Desc,
       adrPct: adr.pct,
       adrText: adr.text,
-      adrTone: adr.tone
+      adrTone: adr.tone,
+      rsiTf: 'M15',
+      rsiPeriod: 14,
+      candles: m15VisualCandles
     });
     renderBiasCompassView();
 
@@ -2264,7 +2372,7 @@ import {
     }
     latestDrDefaultStatus = { cls, text };
 
-    // Update Interactive Vertical Price Ladder
+    // Update Mini Institutional Chart-Canvas Dealing Range
     latestLadderInputs = {
       rLow,
       rHigh,
@@ -2272,6 +2380,8 @@ import {
       livePrice,
       pdl,
       pdh,
+      candlesM15: extractVisualCandles(amy, 'M15', livePrice),
+      candlesH1: extractVisualCandles(amy, 'H1', livePrice),
       isBslSwept,
       isSslSwept,
       isBullBreakout,
@@ -3860,6 +3970,7 @@ import {
     const p = Number(event?.detail?.price);
     if (Number.isFinite(p) && p > 0) {
       applyHeroPrice(p);
+      if (dealingRangeChart) dealingRangeChart.updateLivePrice(p);
       if (window.amyfxLastContext) updateDealingRange(window.amyfxLastContext);
       if (resolveGoldSessionState(Date.now()).isOpen) tickMappingHistory(p);
     }
@@ -3869,6 +3980,7 @@ import {
     const p = Number(event?.detail?.price);
     if (Number.isFinite(p) && p > 0) {
       applyHeroPrice(p);
+      if (dealingRangeChart) dealingRangeChart.updateLivePrice(p);
       if (window.amyfxLastContext) updateDealingRange(window.amyfxLastContext);
       if (resolveGoldSessionState(Date.now()).isOpen) tickMappingHistory(p);
     }
