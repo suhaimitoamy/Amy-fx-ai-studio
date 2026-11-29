@@ -1,5 +1,14 @@
 # Feature History
 
+## 2026-11-29 — Macro-to-Mapping Bridge (Kompas Makro USD → Mapping) & Audit Kebocoran Disiplin (Mapping vs Jurnal)
+- **Jembatan Kompas Makro USD ke Mapping Cockpit:** Strip Quant di kartu `Rencana Eksekusi POI` (dan banner Live Judas/Sweep) kini menampilkan kolom **Makro USD** (`Tailwind` / `Headwind` / `Headwind Kuat` / `Netral` beserta telemetri DXY & US10Y) secara otomatis dari Kompas Market Intel maupun `/api/macro-snapshot`. Saat Makro USD berlawanan arah dengan rencana entry Gold, **Saran Risiko** & **Kalkulator Lot** otomatis memperkecil risiko (`0.75×` / `0.5×`) untuk proteksi.
+- **Audit Kebocoran Disiplin di Jurnal → Performa:** Menambahkan ringkasan **Audit Disiplin · Mapping vs Jurnal** dan panel detail di tab **Kebocoran** yang membandingkan langsung **Sistem Mapping** (Riwayat POI) melawan **Eksekusi Jurnal Nyata**, memisahkan performa **Trade Ikut SOP** vs **Luar SOP / Impulsif**, mendeteksi **Cut Profit Dini**, serta merangking 3 sumber kebocoran R terbesar lengkap dengan saran perbaikan konkret.
+
+## 2026-11-29 — Quant-Assisted ICT Layer di Mapping Cockpit (Regime Quant, Empirical Edge, Dynamic Risk Sizing & Scorecard)
+- **Strip Quant di Rencana Eksekusi POI:** Menampilkan 3 metrik ringkas langsung di bawah checklist konfluensi BUY/SELL (dan banner Live Judas/Sweep): **Regime Quant** (`ER`, `ATR Percentile`, `Session Z-Score`), **Edge Historis** (Win Rate & Expectancy R dengan koreksi Bayesian dari arsip walk-forward), serta **Saran Risiko** (`1.0×` / `0.75×` / `0.5×` / `0.25×` / `Skip`).
+- **Dynamic Risk Sizing di Kalkulator Lot:** Klik **Hitung Lot** langsung mengisi saran persentase risiko Quant beserta alasannya (tanpa menimpa default profil, dan dapat dikembalikan 1 klik via `Sync Profil`).
+- **Kesehatan Sistem (Quant) di Riwayat POI:** Kartu 4 KPI tabular (**Expectancy**, **Profit Factor**, **Max Drawdown**, dan **Status Edge / SQN + Tren Drift**) langsung di panel `Riwayat Reaksi & POI` dengan paritas penuh Light & Dark Mode.
+
 ## 2026-11-28 — Cloud Sync Video Publik (GitHub), Auto-Tampil Tanpa Klik & Anti-Duplikat SHA-256
 - **Backup Video ke GitHub Cloud Publik:** Penambahan kartu **Cloud Video Publik** di `Pengaturan → Cloud Sync (GitHub)` (default repo `suhaimitoamy/Amy-fx`, branch `cloud-videos`, max 50 MB/video), dukungan `Auto-Backup Video Baru`, tombol `Backup Semua` di Pengaturan, tombol `☁ Backup` di header tab Video, serta tombol `↑ Cloud` dan hapus Cloud khusus pemilik (yang mengonfigurasi PAT).
 - **Distribusi Publik Otomatis Tanpa Klik & Tanpa Token:** Semua pengguna aplikasi langsung melihat dan memutar video yang telah di-backup ke Cloud otomatis saat membuka tab `Video` (dengan badge `☁ Cloud` / `✓ Cloud`) tanpa perlu memasukkan token GitHub atau menekan tombol muat Cloud.

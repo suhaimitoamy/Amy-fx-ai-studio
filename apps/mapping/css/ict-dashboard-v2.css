@@ -4121,6 +4121,175 @@ body.amyfx-module--mapping .poi-sweep-btn {
   color: #dc2626;
 }
 
+/* ── Quant-Assisted ICT Strip (inside .poi-verdict-card, hairline separated, zero card nesting) ── */
+.poi-quant-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ck-border-subtle);
+}
+.poi-quant-strip[hidden] {
+  display: none;
+}
+.poi-quant-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.poi-quant-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ck-muted);
+  line-height: 1.25;
+}
+.poi-quant-val {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ck-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.poi-quant-val.is-pos { color: var(--ck-buy-text); }
+.poi-quant-val.is-warn { color: var(--ck-gold); }
+.poi-quant-val.is-neg { color: var(--ck-sell-text); }
+.poi-quant-val.is-neutral { color: var(--ck-text-secondary); }
+.poi-quant-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ck-muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 680px) {
+  .poi-quant-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+}
+
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .poi-quant-val.is-pos {
+  color: #15803d;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .poi-quant-val.is-warn {
+  color: #92400e;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .poi-quant-val.is-neg {
+  color: #b91c1c;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .poi-quant-val.is-neutral {
+  color: #334155;
+}
+
+/* ── Quant Health Scorecard (inside Riwayat Reaksi & POI) ── */
+.poi-quant-health {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.poi-quant-health[hidden] {
+  display: none;
+}
+.pqh-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.pqh-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.pqh-scope {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.pqh-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.pqh-cell {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.pqh-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+.pqh-val {
+  display: block;
+  font-family: var(--ck-mono);
+  font-size: 13.5px;
+  font-weight: 750;
+  color: #f1f5f9;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pqh-val.is-pos { color: #34d399; }
+.pqh-val.is-warn { color: #fbbf24; }
+.pqh-val.is-neg { color: #f87171; }
+.pqh-val.is-neutral { color: #cbd5e1; }
+
+@media (max-width: 600px) {
+  .pqh-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .poi-quant-health {
+  border-top-color: rgba(15, 23, 42, 0.08);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-title {
+  color: #0f172a;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-scope,
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-label {
+  color: #64748b;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-cell {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.08);
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-val {
+  color: #0f172a;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-val.is-pos {
+  color: #15803d;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-val.is-warn {
+  color: #92400e;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-val.is-neg {
+  color: #b91c1c;
+}
+:is(html[data-amyfx-theme="light"], html[data-theme="light"]) body.amyfx-module--mapping .pqh-val.is-neutral {
+  color: #334155;
+}
+
 /* ============================================================
    OPSI 1 VISUAL INSTRUMENTS:
    1. 3-TF INSTITUTIONAL BIAS COMPASS (XAU/USD LIVE)

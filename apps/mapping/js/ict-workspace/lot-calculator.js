@@ -703,11 +703,21 @@ export function openLotCalculator(plan = null) {
 
   const synced = resolveSyncedProfileAccount();
   if (balanceInput) balanceInput.value = synced.balanceUsd;
+
+  const hasQuantRisk = Number.isFinite(Number(plan?.suggestedRiskPct)) && Number(plan.suggestedRiskPct) > 0;
+  const effectiveRiskPct = hasQuantRisk ? Number(plan.suggestedRiskPct) : synced.riskPct;
   if (riskInput) {
-    riskInput.value = synced.riskPct;
-    updateActiveChip(synced.riskPct);
+    riskInput.value = effectiveRiskPct;
+    updateActiveChip(effectiveRiskPct);
   }
   updateSyncBanner(synced);
+  if (hasQuantRisk && Number.isFinite(Number(plan?.riskMultiplier)) && Number(plan.riskMultiplier) < 1) {
+    const syncEl = document.getElementById('lot-calc-sync-text');
+    if (syncEl) {
+      const reasonTxt = plan.quantRiskReason ? ` · ${plan.quantRiskReason}` : '';
+      syncEl.textContent = `Saran Quant ${plan.riskMultiplier}× (${effectiveRiskPct}%)${reasonTxt} · Default ${Number(synced.riskPct || 1.5).toFixed(1)}%`;
+    }
+  }
 
   // Detect plan from argument, or fallback to DOM Card 4 values
   let eVal = plan?.entry;

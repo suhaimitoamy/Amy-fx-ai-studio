@@ -54,6 +54,14 @@ import {
   computeDealingLadderModel,
   renderDealingLadderSvg
 } from './mapping-visuals.js';
+import {
+  computeQuantRegime,
+  computeEmpiricalEdge,
+  computeDynamicRiskSizing,
+  computeQuantHealthScorecard,
+  computeMacroGoldBridge,
+  evaluateMacroAlignment
+} from './mapping-quant-engine.js';
 
 (function () {
   'use strict';
@@ -82,6 +90,58 @@ import {
   let backupSellOverlay = null;
   let lastPublishedPlanSig = '';
   const dualLayerCache = { m15Key: '', m15Ng: null, m5Key: '', m5Ng: null, h1Key: '', h1Ng: null };
+  const KOMPAS_BRIDGE_KEY = 'amy_kompas_macro_bridge_v1';
+  const MACRO_SNAPSHOT_KEY = 'amy_macro_snapshot_v1';
+  let macroBridgeLastFetchMs = 0;
+  let macroBridgeFetchInFlight = false;
+
+  function readMacroBridgeState(nowMs = Date.now()) {
+    let kompasBridge = null;
+    let macroSnapshot = null;
+    try {
+      const rawKompas = localStorage.getItem(KOMPAS_BRIDGE_KEY);
+      if (rawKompas) kompasBridge = JSON.parse(rawKompas);
+    } catch (_) {}
+    try {
+      const rawSnap = localStorage.getItem(MACRO_SNAPSHOT_KEY);
+      if (rawSnap) macroSnapshot = JSON.parse(rawSnap);
+    } catch (_) {}
+    return computeMacroGoldBridge({ kompasBridge, macroSnapshot, nowMs });
+  }
+
+  async function refreshMacroBridgeFromApi(force = false) {
+    if (macroBridgeFetchInFlight) return;
+    const nowMs = Date.now();
+    if (!force && macroBridgeLastFetchMs > 0 && (nowMs - macroBridgeLastFetchMs) < 180_000) return;
+    const current = readMacroBridgeState(nowMs);
+    if (!force && current.available && !current.stale && (nowMs - current.updatedAt) < 180_000) {
+      macroBridgeLastFetchMs = nowMs;
+      return;
+    }
+    macroBridgeFetchInFlight = true;
+    macroBridgeLastFetchMs = nowMs;
+    try {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
+      try {
+        const res = await fetch('/api/macro-snapshot', { cache: 'no-store', signal: ctrl?.signal });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.quotes) {
+            const payload = { ...data, _fetchedAt: Date.now() };
+            try { localStorage.setItem(MACRO_SNAPSHOT_KEY, JSON.stringify(payload)); } catch (_) {}
+            if (window.amyfxLastContext) renderPOICards(window.amyfxLastContext);
+          }
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } catch (_) {
+      // Non-blocking: keep cached or offline state silently
+    } finally {
+      macroBridgeFetchInFlight = false;
+    }
+  }
 
   /* ── Interactive Visual Instruments State (3-TF Bias Compass + Vertical Dealing Range Ladder) ── */
   let selectedCompassTf = 'M15';
@@ -1403,6 +1463,54 @@ import {
       }
     }
 
+    const quantCardEl = $('history-quant-scorecard');
+    if (quantCardEl) {
+      const scopedQuant = computeQuantHealthScorecard(mappingHistoryState.poiRecords, { range: activeHistoryRange, nowMs });
+      const useArchive = scopedQuant.closedCount < 5;
+      const qCard = useArchive
+        ? computeQuantHealthScorecard(mappingHistoryState.poiRecords, { range: 'ALL', nowMs })
+        : scopedQuant;
+      if (qCard.closedCount === 0) {
+        quantCardEl.hidden = true;
+        quantCardEl.innerHTML = '';
+      } else {
+        const expSign = qCard.expectancyR > 0 ? '+' : '';
+        const expCls = qCard.expectancyR > 0 ? 'is-pos' : (qCard.expectancyR < 0 ? 'is-neg' : '');
+        const pfTxt = qCard.profitFactor === null ? '—' : (qCard.profitFactor >= 9.99 ? '9.99+' : qCard.profitFactor.toFixed(2));
+        const pfCls = qCard.profitFactor !== null ? (qCard.profitFactor >= 1.35 ? 'is-pos' : (qCard.profitFactor < 1.0 ? 'is-neg' : 'is-warn')) : '';
+        const ddTxt = qCard.maxDrawdownR > 0 ? `-${qCard.maxDrawdownR.toFixed(1)}R` : '0.0R';
+        const ddCls = qCard.maxDrawdownR >= 6 ? 'is-neg' : (qCard.maxDrawdownR >= 3.5 ? 'is-warn' : '');
+        const sqnPart = qCard.sqn !== null ? ` · SQN ${qCard.sqn.toFixed(1)}` : '';
+        const scopeTag = useArchive ? `Arsip ${qCard.closedCount} trade` : `${scopeLabel} · ${qCard.closedCount} trade`;
+        const driftPart = qCard.closedCount >= 16 ? ` · Tren ${qCard.driftLabel}` : '';
+        quantCardEl.hidden = false;
+        quantCardEl.innerHTML = `
+          <div class="pqh-head">
+            <span class="pqh-title">Kesehatan Sistem (Quant)</span>
+            <span class="pqh-scope">${esc(scopeTag)} · WR ${qCard.winRatePct}%${esc(driftPart)}</span>
+          </div>
+          <div class="pqh-grid">
+            <div class="pqh-cell">
+              <span class="pqh-label">Expectancy</span>
+              <span class="pqh-val ${expCls}">${expSign}${qCard.expectancyR.toFixed(2)}R</span>
+            </div>
+            <div class="pqh-cell">
+              <span class="pqh-label">Profit Factor</span>
+              <span class="pqh-val ${pfCls}">${pfTxt}</span>
+            </div>
+            <div class="pqh-cell">
+              <span class="pqh-label">Max Drawdown</span>
+              <span class="pqh-val ${ddCls}">${ddTxt}</span>
+            </div>
+            <div class="pqh-cell">
+              <span class="pqh-label">Status Edge</span>
+              <span class="pqh-val ${qCard.healthTone}">${esc(qCard.healthLabel)}${esc(sqnPart)}</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+
     const breakdownEl = $('history-poi-breakdown');
     if (breakdownEl) {
       const bd = summarizePoiBreakdown(mappingHistoryState.poiRecords, activeHistoryRange, nowMs, poiLedger);
@@ -2665,8 +2773,17 @@ import {
 
     const rawM15ForLive = Array.isArray(amy?.chartCandles?.M15) ? amy.chartCandles.M15 : [];
     const marketRegime = detectMarketRegime(rawM15ForLive, h1Dir);
+    const quantRegime = computeQuantRegime(rawM15ForLive, { h1Dir, livePrice });
+    const macroBridge = readMacroBridgeState(Date.now());
+    const baseProfileRiskPct = (() => {
+      try {
+        const v = parseFloat(localStorage.getItem('amy_default_risk') || '');
+        if (Number.isFinite(v) && v > 0) return Math.min(25, Math.max(0.1, v));
+      } catch (_) {}
+      return 1.5;
+    })();
 
-    // Live London Judas & BSL/SSL Sweep Reversal Signal Banner (v8)
+    // Live London Judas & BSL/SSL Sweep Reversal Signal Banner (v8 + Quant v9)
     const renderLiveSweepBanner = () => {
       const bannerEl = $('poi-live-sweep-banner');
       if (!bannerEl) return;
@@ -2702,12 +2819,31 @@ import {
       }
 
       const isSellSig = activeSignal.side === 'SELL';
+      const sweepEdge = computeEmpiricalEdge(mappingHistoryState.poiRecords, {
+        kind: activeSignal.kind,
+        tf: 'M15',
+        nowMs: Date.now()
+      });
+      const sweepMacro = evaluateMacroAlignment(macroBridge, activeSignal.side);
+      const sweepRisk = computeDynamicRiskSizing({
+        baseRiskPct: baseProfileRiskPct,
+        side: activeSignal.side,
+        kind: activeSignal.kind,
+        regime: quantRegime,
+        edge: sweepEdge,
+        sessionGuard,
+        macroAlignment: sweepMacro
+      });
+
       latestLiveSweepSignal = activeSignal;
       latestLiveSweepPlan = {
         entry: Number(activeSignal.ce.toFixed(2)),
         sl: Number(activeSignal.sl.toFixed(2)),
         tp1: Number(activeSignal.tp1.toFixed(2)),
-        tp2: Number(activeSignal.tp2.toFixed(2))
+        tp2: Number(activeSignal.tp2.toFixed(2)),
+        suggestedRiskPct: sweepRisk.suggestedRiskPct,
+        riskMultiplier: sweepRisk.multiplier,
+        quantRiskReason: sweepRisk.reasons[0] || ''
       };
 
       bannerEl.hidden = false;
@@ -2748,12 +2884,18 @@ import {
       if (footEl) {
         const ageStr = activeSignal.ageMinutes <= 1 ? 'Baru close' : `${activeSignal.ageMinutes}m lalu`;
         const sweepZone = fmtRange(activeSignal.low, activeSignal.high);
-        footEl.textContent = `Area sapuan ${sweepZone} · Close M15 terkonfirmasi (${ageStr}) · Searah H1 · Close 50% di TP1 lalu geser SL ke BEP.`;
+        const qEdgeStr = sweepEdge.hasData
+          ? `Edge ${sweepEdge.shrunkExpR >= 0 ? '+' : ''}${sweepEdge.shrunkExpR.toFixed(2)}R (${sweepEdge.sampleSize})`
+          : 'Sampel tipis';
+        const macroNote = sweepMacro.state !== 'OFFLINE' && sweepMacro.state !== 'NEUTRAL'
+          ? ` · Makro ${sweepMacro.shortLabel}`
+          : '';
+        footEl.textContent = `Area sapuan ${sweepZone} · Close M15 (${ageStr}) · ${qEdgeStr}${macroNote} · Saran ${sweepRisk.shortLabel}`;
       }
     };
     renderLiveSweepBanner();
 
-    // Helper Evaluasi & Render 5-Poin Scalper Verdict Gate (Delegasi ke pure module mapping-accuracy.js)
+    // Helper Evaluasi & Render 5-Poin Scalper Verdict Gate + Quant Strip (Delegasi ke mapping-accuracy.js & mapping-quant-engine.js)
     function evaluateAndRenderVerdict(side, cfg) {
       const isSell = side === 'SELL';
       const prefix = isSell ? 'sell' : 'buy';
@@ -2763,8 +2905,10 @@ import {
       const guardEl = $(`${prefix}-session-guard`);
       const regimeEl = $(`${prefix}-regime-pill`);
       const checksEl = $(`${prefix}-verdict-checks`);
-      if (!barEl) return { grade: 'WAIT', skip: false, score: 0, entryMode: 'LIMIT_CE', marketRegime };
+      const quantEl = $(`${prefix}-quant-strip`);
+      if (!barEl) return { grade: 'WAIT', skip: false, score: 0, entryMode: 'LIMIT_CE', marketRegime, quantRegime, quantEdge: null, quantRisk: null };
 
+      const nowEvalMs = Date.now();
       const verdict = evaluateScalperPoiVerdict({
         side,
         h1Dir,
@@ -2778,17 +2922,42 @@ import {
         isSlHit: cfg.isSlHit,
         sessionGuard,
         newsStatus,
-        nowMs: Date.now(),
+        nowMs: nowEvalMs,
         marketRegime
+      });
+
+      const quantEdge = computeEmpiricalEdge(mappingHistoryState.poiRecords, {
+        kind: cfg.zone?.kind || 'FVG',
+        tf: cfg.zone?.tf || 'M15',
+        nowMs: nowEvalMs
+      });
+      const macroAlignment = evaluateMacroAlignment(macroBridge, side);
+      const quantRisk = computeDynamicRiskSizing({
+        baseRiskPct: baseProfileRiskPct,
+        side,
+        kind: cfg.zone?.kind || 'FVG',
+        regime: quantRegime,
+        edge: quantEdge,
+        sessionGuard,
+        verdict,
+        macroAlignment
       });
 
       barEl.className = `poi-verdict-card ${verdict.cls}`;
       if (gradeEl) gradeEl.textContent = verdict.grade;
       if (scoreEl) scoreEl.textContent = `${verdict.score}/5`;
-      if (regimeEl && marketRegime) {
-        regimeEl.hidden = false;
-        regimeEl.textContent = marketRegime.label;
-        regimeEl.className = `poi-regime-pill ${marketRegime.regime === 'SIDEWAYS' ? 'is-sideways' : 'is-trend'}`;
+      if (regimeEl) {
+        if (quantEl) {
+          regimeEl.hidden = true;
+        } else {
+          const useQuantLabel = quantRegime?.ready;
+          regimeEl.hidden = false;
+          regimeEl.textContent = useQuantLabel ? quantRegime.label : (marketRegime?.label || 'Seimbang');
+          const isTrendTone = useQuantLabel
+            ? quantRegime.regime === 'TREND_EXPANSION'
+            : marketRegime?.regime !== 'SIDEWAYS';
+          regimeEl.className = `poi-regime-pill ${isTrendTone ? 'is-trend' : 'is-sideways'}`;
+        }
       }
       if (guardEl) {
         guardEl.textContent = sessionGuard.label;
@@ -2801,8 +2970,51 @@ import {
           return `<span class="poi-check-item ${itemCls}"><span class="poi-check-mark">${mark}</span><span>${esc(c.label)}</span></span>`;
         }).join('');
       }
+      if (quantEl) {
+        const erTxt = quantRegime.er !== null ? `ER ${quantRegime.er.toFixed(2)}` : 'ER —';
+        const atrTxt = quantRegime.atrPercentile !== null ? `ATR ${quantRegime.atrPercentile}%` : 'ATR —';
+        const zTxt = quantRegime.zScore !== null
+          ? `Z ${quantRegime.zScore >= 0 ? '+' : ''}${quantRegime.zScore.toFixed(1)}σ`
+          : 'Z —';
+        const regimeTone = quantRegime.regime === 'TREND_EXPANSION'
+          ? 'is-pos'
+          : (quantRegime.regime === 'VOLATILE_WHIPSAW' ? 'is-neg' : 'is-warn');
 
-      return verdict;
+        const edgeMain = quantEdge.hasData
+          ? `${quantEdge.shrunkExpR >= 0 ? '+' : ''}${quantEdge.shrunkExpR.toFixed(2)}R · WR ${quantEdge.shrunkWrPct}%`
+          : 'Sampel tipis';
+        const edgeSub = quantEdge.hasData
+          ? `${quantEdge.scopeLabel} · ${quantEdge.sampleSize} trade`
+          : (quantEdge.globalSampleSize > 0
+              ? `Baru ${quantEdge.sampleSize} cocok · Tarik 30h di Kalender`
+              : 'Tarik riwayat 30 hari di Kalender');
+
+        quantEl.hidden = false;
+        quantEl.innerHTML = `
+          <div class="poi-quant-cell">
+            <span class="poi-quant-label">Regime Quant</span>
+            <span class="poi-quant-val ${regimeTone}">${esc(quantRegime.label)}</span>
+            <span class="poi-quant-sub">${esc(`${erTxt} · ${atrTxt} · ${zTxt}`)}</span>
+          </div>
+          <div class="poi-quant-cell">
+            <span class="poi-quant-label">Makro USD</span>
+            <span class="poi-quant-val ${macroAlignment.tone}">${esc(macroAlignment.shortLabel)}</span>
+            <span class="poi-quant-sub">${esc(macroAlignment.detail)}</span>
+          </div>
+          <div class="poi-quant-cell">
+            <span class="poi-quant-label">Edge Historis</span>
+            <span class="poi-quant-val ${quantEdge.tone}">${esc(edgeMain)}</span>
+            <span class="poi-quant-sub">${esc(edgeSub)}</span>
+          </div>
+          <div class="poi-quant-cell">
+            <span class="poi-quant-label">Saran Risiko</span>
+            <span class="poi-quant-val ${quantRisk.tone}">${esc(quantRisk.shortLabel)}</span>
+            <span class="poi-quant-sub">${esc(quantRisk.reasons[0] || '')}</span>
+          </div>
+        `;
+      }
+
+      return { ...verdict, quantRegime, quantEdge, macroAlignment, quantRisk };
     }
 
     // ══════════════════════════════════════════════
@@ -2898,7 +3110,10 @@ import {
           entry: Number(primarySellZone.ce.toFixed(2)),
           sl: sellSlVal,
           tp1: Number.isFinite(sellTpVal) ? Number(sellTpVal.toFixed(2)) : Number((primarySellZone.ce - 8).toFixed(2)),
-          tp2: tpCandSell2 ? Number(tpCandSell2.v.toFixed(2)) : undefined
+          tp2: tpCandSell2 ? Number(tpCandSell2.v.toFixed(2)) : undefined,
+          suggestedRiskPct: sellVerdict?.quantRisk?.suggestedRiskPct,
+          riskMultiplier: sellVerdict?.quantRisk?.multiplier,
+          quantRiskReason: sellVerdict?.quantRisk?.reasons?.[0] || ''
         }
       : null;
     latestSellOverlay = primarySellZone && !primarySellZone.breached
@@ -3208,7 +3423,10 @@ import {
           entry: Number(primaryBuyZone.ce.toFixed(2)),
           sl: buySlVal,
           tp1: Number.isFinite(buyTpVal) ? Number(buyTpVal.toFixed(2)) : Number((primaryBuyZone.ce + 8).toFixed(2)),
-          tp2: tpCandBuy2 ? Number(tpCandBuy2.v.toFixed(2)) : undefined
+          tp2: tpCandBuy2 ? Number(tpCandBuy2.v.toFixed(2)) : undefined,
+          suggestedRiskPct: buyVerdict?.quantRisk?.suggestedRiskPct,
+          riskMultiplier: buyVerdict?.quantRisk?.multiplier,
+          quantRiskReason: buyVerdict?.quantRisk?.reasons?.[0] || ''
         }
       : null;
     latestBuyOverlay = primaryBuyZone && !primaryBuyZone.breached
@@ -3656,6 +3874,12 @@ import {
     }
   });
 
+  window.addEventListener('storage', event => {
+    if (event.key === KOMPAS_BRIDGE_KEY || event.key === MACRO_SNAPSHOT_KEY) {
+      if (window.amyfxLastContext) renderPOICards(window.amyfxLastContext);
+    }
+  });
+
   /* ── Init ── */
   function init() {
     bindCockpitInteractions();
@@ -3665,6 +3889,7 @@ import {
     startClock();
     syncEntryAlarmButtons();
     renderMappingHistory();
+    refreshMacroBridgeFromApi(false);
     if (window.amyfxLastContext) {
       updateAll(window.amyfxLastContext);
     }

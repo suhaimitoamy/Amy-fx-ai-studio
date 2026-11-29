@@ -945,6 +945,27 @@ async function loadSentiment(isBackground = false, forceCtxRefresh = false) {
     nowMs
   });
 
+  // Publish compact Kompas Makro Bridge for Mapping Cockpit Quant Risk Sizing
+  try {
+    const fDxy = k.factors?.find(f => f.key === 'dxy');
+    const fYield = k.factors?.find(f => f.key === 'us10y');
+    const fVix = k.factors?.find(f => f.key === 'vix');
+    localStorage.setItem('amy_kompas_macro_bridge_v1', JSON.stringify({
+      score: k.score,
+      tone: k.tone,
+      verdictTitle: k.verdictTitle,
+      isNewsLockWindow: Boolean(k.isNewsLockWindow),
+      activeFactorCount: Number(k.activeFactorCount) || 0,
+      dxyPrice: fDxy?.available ? fDxy.price : null,
+      dxyChangePct: fDxy?.available ? fDxy.changePct : null,
+      us10yPrice: fYield?.available ? fYield.price : null,
+      us10yChangeBps: fYield?.available ? fYield.changeBps : null,
+      vixPrice: fVix?.available ? fVix.price : null,
+      vixChangePct: fVix?.available ? fVix.changePct : null,
+      updatedAt: Date.now()
+    }));
+  } catch (_) {}
+
   // Honest sync label
   const liveQuotesCount = [
     macroSnap.quotes?.dxy,

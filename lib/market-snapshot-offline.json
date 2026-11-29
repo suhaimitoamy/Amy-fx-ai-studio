@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1795888166319,
+  "updatedAt": 1795949039241,
   "description": "Offline fallback market snapshot for XAU/USD (TwelveData 429 mitigasi)",
   "snapshots": {
     "XAU_USD_1min": [
@@ -5416,6 +5416,18 @@
       {
         "symbol": "XAU/USD",
         "timeframe": "D1",
+        "open_time": 1795824000,
+        "close_time": 1795910400,
+        "open": 3654.23423,
+        "high": 3655.37157,
+        "low": 3654.16488,
+        "close": 3654.49077,
+        "volume_tick": 0,
+        "is_closed": true
+      },
+      {
+        "symbol": "XAU/USD",
+        "timeframe": "D1",
         "open_time": 1795737600,
         "close_time": 1795824000,
         "open": 3567.40207,
@@ -6598,18 +6610,6 @@
         "high": 4120.43018,
         "low": 4028.43994,
         "close": 4103.58008,
-        "volume_tick": 0,
-        "is_closed": true
-      },
-      {
-        "symbol": "XAU/USD",
-        "timeframe": "D1",
-        "open_time": 1785283200,
-        "close_time": 1785369600,
-        "open": 4027.86011,
-        "high": 4116.68018,
-        "low": 3995.78003,
-        "close": 4066.15991,
         "volume_tick": 0,
         "is_closed": true
       }
