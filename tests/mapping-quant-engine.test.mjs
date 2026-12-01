@@ -183,16 +183,29 @@ test('computeDynamicRiskSizing scales risk cleanly across healthy, volatile, cha
   assert.equal(volHalf.multiplier, 0.5);
   assert.equal(volHalf.suggestedRiskPct, 0.75);
 
-  // Chasing BUY when Z-score >= +1.85 halves risk
-  const chaseHalf = computeDynamicRiskSizing({
+  // v10 WFA fix: Trend continuation at Z-score >= +1.85 keeps full 1.0x sizing (7yr WFA proved +0.186R PF 1.35)
+  const continuationFull = computeDynamicRiskSizing({
     baseRiskPct: 1.5,
     side: 'BUY',
     kind: 'FVG',
     regime: { ...healthyRegime, zScore: 2.3 },
     edge: goodEdge
   });
-  assert.equal(chaseHalf.multiplier, 0.5);
-  assert.equal(chaseHalf.suggestedRiskPct, 0.75);
+  assert.equal(continuationFull.multiplier, 1.0);
+  assert.equal(continuationFull.suggestedRiskPct, 1.5);
+
+  // v10 WFA Shield: VOLATILE_WHIPSAW forces 0x Skip immediately
+  const whipsawZero = computeDynamicRiskSizing({
+    baseRiskPct: 1.5,
+    side: 'BUY',
+    kind: 'FVG',
+    regime: { ...healthyRegime, regime: 'VOLATILE_WHIPSAW', volState: 'EXTREME', atrPercentile: 91, er: 0.18 },
+    edge: goodEdge
+  });
+  assert.equal(whipsawZero.multiplier, 0);
+  assert.equal(whipsawZero.suggestedRiskPct, 0);
+  assert.equal(whipsawZero.tone, 'is-neg');
+  assert.match(whipsawZero.label, /Whipsaw/i);
 
   // Negative historical edge with >= 8 samples drops to 0.25x
   const negEdge = computeDynamicRiskSizing({
@@ -362,5 +375,68 @@ test('evaluateMacroAlignment and computeDynamicRiskSizing scale lot risk on Macr
   });
   assert.equal(sellFullRisk.multiplier, 1.0);
   assert.equal(sellFullRisk.suggestedRiskPct, 2.0);
+
+  // Macro NEWS_LOCK must enforce 0x risk lock (never 0.5x)
+  const newsLockAlign = evaluateMacroAlignment({ available: true, score: 40, isNewsLock: true, telemetryLine: 'CPI USD' }, 'BUY');
+  assert.equal(newsLockAlign.state, 'NEWS_LOCK');
+  assert.equal(newsLockAlign.riskCap, 0);
+  const newsLockedRisk = computeDynamicRiskSizing({
+    baseRiskPct: 2.0,
+    side: 'BUY',
+    kind: 'FVG',
+    regime: healthyRegime,
+    edge: goodEdge,
+    macroAlignment: newsLockAlign
+  });
+  assert.equal(newsLockedRisk.multiplier, 0);
+  assert.equal(newsLockedRisk.suggestedRiskPct, 0);
 });
+
+test('calculateLotAndRisk exposes true clamped 0.01-lot over-risk, honors 0% risk (0.00 LOT), and rejects wrong-side TP', () => {
+  // Small account $100 with 1% risk ($1 target) on $8 SL -> 0.01 lot risks $8 (8% actual > 1% target!)
+  const smallAcc = calculateLotAndRisk({
+    balance: 100,
+    riskPercent: 1.0,
+    entry: 3650,
+    sl: 3642,
+    tp1: 3666,
+    tp2: 3674,
+    side: 'BUY'
+  });
+  assert.equal(smallAcc.lot, 0.01);
+  assert.equal(smallAcc.clampedToMinLot, true);
+  assert.equal(smallAcc.overRisk, true);
+  assert.equal(smallAcc.actualRiskAmount, 8);
+  assert.equal(smallAcc.actualRiskPct, 8);
+
+  // Explicit 0% risk (SKIP / Cooling-Off) must output 0.00 LOT and $0.00 actual risk
+  const zeroRisk = calculateLotAndRisk({
+    balance: 5000,
+    riskPercent: 0,
+    entry: 3650,
+    sl: 3642,
+    tp1: 3666,
+    side: 'BUY'
+  });
+  assert.equal(zeroRisk.lot, 0);
+  assert.equal(zeroRisk.actualRiskAmount, 0);
+  assert.equal(zeroRisk.overRisk, false);
+
+  // Wrong-side TP (BUY with TP below Entry, or SELL with TP above Entry) must flag invalid & yield 0 profit
+  const badBuyTp = calculateLotAndRisk({
+    balance: 5000,
+    riskPercent: 1.0,
+    entry: 3650,
+    sl: 3642,
+    tp1: 3635,
+    tp2: 3668,
+    side: 'BUY'
+  });
+  assert.equal(badBuyTp.tp1Invalid, true);
+  assert.equal(badBuyTp.tp1Profit, 0);
+  assert.equal(badBuyTp.rr1, 0);
+  assert.equal(badBuyTp.tp2Invalid, false);
+  assert.ok(badBuyTp.tp2Profit > 0);
+});
+
 

@@ -1,15 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  resolveHeroBiasHeadline,
+  resolveMarketActionCue,
+  resolvePrimaryDecisionReason,
+  formatLotCtaPreview,
   computeWilderRsi,
   computeBiasCompassModel,
   renderBiasCompassSvg,
   computeDealingLadderModel,
-  renderDealingLadderSvg
+  renderDealingLadderSvg,
+  computePoiExecutionRailModel,
+  renderPoiExecutionRailHtml,
+  renderConfluenceSegmentsHtml
 } from '../apps/mapping/js/ict-workspace/mapping-visuals.js';
+import { calculateLotAndRisk } from '../apps/mapping/js/ict-workspace/lot-calculator.js';
 import {
   normalizeLightweightCandles,
   computeDealingRangeZones,
+  computeDealingRangePosition,
   resolveChartSize
 } from '../apps/mapping/js/ict-workspace/dealing-range-chart.js';
 
@@ -244,6 +253,86 @@ test('computeDealingRangeZones: computes exact OTE Sell/Buy, No-Trade EQ, and au
   assert.equal(invalid.valid, false);
 });
 
+test('computeDealingRangePosition: computes exact price position, zone classification, and dynamic boundary states', () => {
+  const oteSell = computeDealingRangePosition({ low: 3600, high: 3700, eq: 3650, livePrice: 3670 });
+  assert.equal(oteSell.valid, true);
+  assert.equal(oteSell.roundedPct, 70);
+  assert.equal(oteSell.zoneKey, 'ote_sell');
+  assert.equal(oteSell.tone, 'sell');
+  assert.equal(oteSell.outOfRange, 'INSIDE');
+  assert.equal(oteSell.shortPctText, '70%');
+  assert.equal(oteSell.markerPctLabel, '70%');
+  assert.equal(oteSell.verticalBottomPct, 70);
+  assert.equal(oteSell.boundaryState.topStatus, 'INTACT');
+  assert.equal(oteSell.boundaryState.botStatus, 'INTACT');
+  assert.deepEqual(oteSell.topBoundaryHighlight, {
+    status: 'INTACT',
+    breached: false,
+    pct: 100,
+    price: 3700,
+    label: 'BSL'
+  });
+  assert.deepEqual(oteSell.bottomBoundaryHighlight, {
+    status: 'INTACT',
+    breached: false,
+    pct: 0,
+    price: 3600,
+    label: 'SSL'
+  });
+
+  const eqPos = computeDealingRangePosition({ low: 3600, high: 3700, eq: 3650, livePrice: 3650.5 });
+  assert.equal(eqPos.zoneKey, 'no_trade_eq');
+  assert.equal(eqPos.tone, 'eq');
+
+  const oteBuy = computeDealingRangePosition({ low: 3600, high: 3700, eq: 3650, livePrice: 3630 });
+  assert.equal(oteBuy.zoneKey, 'ote_buy');
+  assert.equal(oteBuy.tone, 'buy');
+  assert.equal(oteBuy.roundedPct, 30);
+  assert.equal(oteBuy.verticalBottomPct, 30);
+
+  const bullBreak = computeDealingRangePosition({
+    low: 3600,
+    high: 3700,
+    eq: 3650,
+    livePrice: 3706.5,
+    topName: 'PDH',
+    botName: 'PDL',
+    isBslSwept: true,
+    isBullBreakout: true
+  });
+  assert.equal(bullBreak.outOfRange, 'ABOVE');
+  assert.equal(bullBreak.clampedPct, 100);
+  assert.equal(bullBreak.verticalBottomPct, 100);
+  assert.equal(bullBreak.overflowUsd, 6.5);
+  assert.equal(bullBreak.shortPctText, '>100% (+$6.50)');
+  assert.equal(bullBreak.markerPctLabel, '>100%');
+  assert.equal(bullBreak.zoneKey, 'breakout_bull');
+  assert.equal(bullBreak.boundaryState.topStatus, 'BREAK');
+  assert.equal(bullBreak.topBoundaryHighlight.breached, true);
+  assert.equal(bullBreak.topBoundaryHighlight.status, 'BREAK');
+  assert.match(bullBreak.zoneLabel, /Breakout di atas PDH/);
+
+  const bearBreak = computeDealingRangePosition({
+    low: 3600,
+    high: 3700,
+    eq: 3650,
+    livePrice: 3594.25,
+    isSslSwept: true,
+    isBearBreakdown: true
+  });
+  assert.equal(bearBreak.outOfRange, 'BELOW');
+  assert.equal(bearBreak.clampedPct, 0);
+  assert.equal(bearBreak.verticalBottomPct, 0);
+  assert.equal(bearBreak.overflowUsd, 5.75);
+  assert.equal(bearBreak.shortPctText, '<0% (-$5.75)');
+  assert.equal(bearBreak.markerPctLabel, '<0%');
+  assert.equal(bearBreak.zoneKey, 'breakdown_bear');
+  assert.equal(bearBreak.boundaryState.botStatus, 'BREAK');
+  assert.equal(bearBreak.bottomBoundaryHighlight.breached, true);
+
+  assert.equal(computeDealingRangePosition({ low: 3700, high: 3600, livePrice: 3650 }).valid, false);
+});
+
 test('resolveChartSize: floors subpixel dimensions, ignores empty boxes, and deduplicates identical sizes', () => {
   assert.deepEqual(resolveChartSize(444.92, 318.4, 0, 0), { width: 444, height: 318, changed: true });
   assert.deepEqual(resolveChartSize(444.15, 318.9, 444, 318), { width: 444, height: 318, changed: false });
@@ -251,5 +340,337 @@ test('resolveChartSize: floors subpixel dimensions, ignores empty boxes, and ded
   assert.deepEqual(resolveChartSize(0, 318, 444, 318), { width: 0, height: 0, changed: false });
   assert.deepEqual(resolveChartSize(NaN, -10, 444, 318), { width: 0, height: 0, changed: false });
 });
+test('resolveHeroBiasHeadline: accurately reflects H1 Neutral vs 3/3 TF alignment without contradiction', () => {
+  const m15m5BullH1Neutral = resolveHeroBiasHeadline({ h1Dir: 0, m15Dir: 1, m5Dir: 1 });
+  assert.equal(m15m5BullH1Neutral.cls, 'bias-bullish');
+  assert.equal(m15m5BullH1Neutral.text, 'Bullish M15 + M5 · H1 Netral');
+  assert.doesNotMatch(m15m5BullH1Neutral.text, /H1 \+ M15 Selaras/i);
+
+  const fullBull = resolveHeroBiasHeadline({ h1Dir: 1, m15Dir: 1, m5Dir: 1 });
+  assert.equal(fullBull.cls, 'bias-bullish');
+  assert.equal(fullBull.text, 'Bullish Tren Kuat · 3/3 TF Selaras');
+
+  const fullBear = resolveHeroBiasHeadline({ h1Dir: -1, m15Dir: -1, m5Dir: -1 });
+  assert.equal(fullBear.cls, 'bias-bearish');
+  assert.equal(fullBear.text, 'Bearish Tren Kuat · 3/3 TF Selaras');
+
+  const h1m15Bear = resolveHeroBiasHeadline({ h1Dir: -1, m15Dir: -1, m5Dir: 0 });
+  assert.equal(h1m15Bear.cls, 'bias-bearish');
+  assert.equal(h1m15Bear.text, 'Bearish Dominan · H1 + M15 Selaras');
+
+  const pullback = resolveHeroBiasHeadline({ h1Dir: -1, m15Dir: 1, m5Dir: 0 });
+  assert.equal(pullback.cls, 'bias-pullback');
+  assert.match(pullback.text, /Pullback Naik M15/);
+
+  const neutral = resolveHeroBiasHeadline({ h1Dir: 0, m15Dir: 0, m5Dir: 0 });
+  assert.equal(neutral.cls, 'bias-neutral');
+});
+
+test('computePoiExecutionRailModel: maps BUY and SELL Risk->Entry->Reward geometry and live cursor states accurately', () => {
+  // BUY waiting pullback above zone
+  const buyWait = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3623,
+    tp1: 3653,
+    tp2: 3673,
+    livePrice: 3642
+  });
+  assert.equal(buyWait.valid, true);
+  assert.equal(buyWait.side, 'BUY');
+  assert.equal(buyWait.rr1, 2.0);
+  assert.equal(buyWait.rr2, 4.0);
+  assert.equal(buyWait.liveState, 'WAIT_PULLBACK');
+  assert.equal(buyWait.liveTone, 'wait');
+  assert.ok(buyWait.slPct < buyWait.cePct && buyWait.cePct < buyWait.tp1Pct && buyWait.tp1Pct < buyWait.tp2Pct);
+  assert.ok(buyWait.livePct > buyWait.cePct && buyWait.livePct < buyWait.tp1Pct);
+
+  // BUY inside entry band
+  const buyInZone = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3623,
+    tp1: 3653,
+    livePrice: 3633.5
+  });
+  assert.equal(buyInZone.liveState, 'IN_ZONE');
+  assert.equal(buyInZone.liveTone, 'active');
+
+  // BUY TP1 hit
+  const buyTp1 = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3623,
+    tp1: 3653,
+    tp2: 3673,
+    livePrice: 3658
+  });
+  assert.equal(buyTp1.liveState, 'TP1_HIT');
+  assert.equal(buyTp1.liveTone, 'profit');
+
+  // BUY SL breached (overflow left)
+  const buySl = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3623,
+    tp1: 3653,
+    livePrice: 3619
+  });
+  assert.equal(buySl.liveState, 'SL_BREACHED');
+  assert.equal(buySl.liveTone, 'danger');
+  assert.equal(buySl.liveOverflow, 'BELOW_SL');
+
+  // SELL mirrored: SL above Entry, TP1/TP2 below Entry, still progresses left (SL) -> right (TP2)
+  const sellInZone = computePoiExecutionRailModel({
+    side: 'SELL',
+    entryLow: 3680,
+    entryHigh: 3686,
+    entryCe: 3683,
+    sl: 3693,
+    tp1: 3663,
+    tp2: 3643,
+    livePrice: 3682.5
+  });
+  assert.equal(sellInZone.valid, true);
+  assert.equal(sellInZone.side, 'SELL');
+  assert.equal(sellInZone.liveState, 'IN_ZONE');
+  assert.equal(sellInZone.rr1, 2.0);
+  assert.equal(sellInZone.rr2, 4.0);
+  assert.ok(sellInZone.slPct < sellInZone.cePct && sellInZone.cePct < sellInZone.tp1Pct && sellInZone.tp1Pct < sellInZone.tp2Pct);
+
+  // Invalid geometry (SL on wrong side of entry)
+  const bad = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3650,
+    tp1: 3660
+  });
+  assert.equal(bad.valid, false);
+});
+
+test('renderPoiExecutionRailHtml & renderConfluenceSegmentsHtml: output proportional rail and 5-segment confluence bars', () => {
+  const model = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3623,
+    tp1: 3653,
+    tp2: 3673,
+    livePrice: 3642
+  });
+  const html = renderPoiExecutionRailHtml(model);
+  assert.match(html, /class="poi-rail-head"/);
+  assert.match(html, /R:R 1:2\.0 · DOL 1:4\.0/);
+  assert.match(html, /class="poi-rail-cursor is-wait/);
+  assert.match(html, /\$3642\.00/);
+  assert.match(html, /\$3623\.00/);
+  assert.match(html, /\$3673\.00/);
+  assert.equal(renderPoiExecutionRailHtml({ valid: false }), '');
+
+  const bars = renderConfluenceSegmentsHtml([
+    { ok: true },
+    { ok: true },
+    { ok: false, warn: true },
+    { ok: false },
+    { ok: true }
+  ]);
+  assert.equal((bars.match(/poi-conf-seg is-pass/g) || []).length, 3);
+  assert.equal((bars.match(/poi-conf-seg is-warn/g) || []).length, 1);
+  assert.equal((bars.match(/poi-conf-seg is-fail/g) || []).length, 1);
+});
+
+test('computePoiExecutionRailModel: unfilled setup (triggered=false) past TP1/TP2 reports WAIT_PULLBACK instead of Kawal BEP', () => {
+  const unfilledBuy = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3623,
+    tp1: 3653,
+    tp2: 3673,
+    livePrice: 3658,
+    triggered: false
+  });
+  assert.equal(unfilledBuy.liveState, 'WAIT_PULLBACK');
+  assert.equal(unfilledBuy.liveTone, 'wait');
+  assert.match(unfilledBuy.liveStatusText, /Belum Tersentuh/);
+  assert.doesNotMatch(unfilledBuy.liveStatusText, /Kawal BEP/);
+
+  const filledBuy = computePoiExecutionRailModel({
+    side: 'BUY',
+    entryLow: 3630,
+    entryHigh: 3636,
+    entryCe: 3633,
+    sl: 3623,
+    tp1: 3653,
+    tp2: 3673,
+    livePrice: 3658,
+    triggered: true
+  });
+  assert.equal(filledBuy.liveState, 'TP1_HIT');
+  assert.equal(filledBuy.liveTone, 'profit');
+  assert.match(filledBuy.liveStatusText, /Kawal BEP/);
+});
+
+test('resolveMarketActionCue: produces calm 1-sentence guidance aligned with trend and dealing range', () => {
+  const bearDisc = resolveMarketActionCue({ h1Dir: -1, m15Dir: -1, m5Dir: -1, isDiscountZone: true });
+  assert.match(bearDisc, /pullback ke Supply Premium/i);
+
+  const bullDisc = resolveMarketActionCue({ h1Dir: 1, m15Dir: 1, m5Dir: 1, isDiscountZone: true });
+  assert.match(bullDisc, /Fokus BUY di area Diskon/i);
+
+  const neutral = resolveMarketActionCue({ h1Dir: 0, m15Dir: 0, m5Dir: 0 });
+  assert.match(neutral, /tahan entry/i);
+});
+
+test('resolvePrimaryDecisionReason: prioritizes hard locks, counter-trend skip, pullback wait, and ready states', () => {
+  const locked = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    newsLock: { level: 'LOCK', message: 'CPI USD aktif' },
+    zone: { low: 3600, high: 3605, kind: 'OB', tf: 'M15' }
+  });
+  assert.equal(locked.state, 'HOLD');
+  assert.match(locked.badge, /NEWS LOCK/);
+  assert.match(locked.reason, /CPI USD/);
+
+  const counterSkip = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: true, cls: 'is-skip', checks: [] },
+    zone: { low: 3600, high: 3605, kind: 'OB', tf: 'M15' },
+    isCounterTrend: true
+  });
+  assert.equal(counterSkip.state, 'HOLD');
+  assert.match(counterSkip.badge, /LAWAN TREN/);
+
+  const readyPullback = resolvePrimaryDecisionReason({
+    side: 'SELL',
+    verdict: { skip: false, cls: 'is-ready-sell', checks: [] },
+    zone: { low: 3660, high: 3665, kind: 'FVG', tf: 'M15' },
+    livePrice: 3654,
+    isInPlay: false
+  });
+  assert.equal(readyPullback.state, 'WAIT');
+  assert.match(readyPullback.badge, /TUNGGU PULLBACK/);
+  assert.match(readyPullback.reason, /\$6\.00/);
+
+  const readyInPlay = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: false, cls: 'is-ready', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'OB', tf: 'M15' },
+    livePrice: 3632.5,
+    isInPlay: true,
+    needRej: true
+  });
+  assert.equal(readyInPlay.state, 'READY');
+  assert.match(readyInPlay.badge, /REJECTION/);
+
+  const asiaWait = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: true, isAsiaAccumulation: true, killzone: 'ASIA_ACCUMULATION', cls: 'is-wait', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'OB', tf: 'M15' },
+    livePrice: 3632.5
+  });
+  assert.equal(asiaWait.state, 'WAIT');
+  assert.match(asiaWait.badge, /AKUMULASI ASIA/);
+
+  const whipsawHold = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: true, isVolatileWhipsaw: true, cls: 'is-skip', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'OB', tf: 'M15' },
+    livePrice: 3632.5
+  });
+  assert.equal(whipsawHold.state, 'HOLD');
+  assert.match(whipsawHold.badge, /PASAR WHIPSAW/);
+
+  const londonWait = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: true, isOffKillzone: true, killzone: 'LONDON_MANIPULATION', cls: 'is-wait', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'OB', tf: 'M15' },
+    livePrice: 3632.5
+  });
+  assert.equal(londonWait.state, 'WAIT');
+  assert.match(londonWait.badge, /MANIPULASI LONDON/);
+
+  const preNyWait = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: true, isOffKillzone: true, killzone: 'PRE_NY_TRAP', cls: 'is-wait', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'OB', tf: 'M15' },
+    livePrice: 3632.5
+  });
+  assert.equal(preNyWait.state, 'WAIT');
+  assert.match(preNyWait.badge, /TRANSISI PRE-NY/);
+
+  const postComexWait = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: true, isOffKillzone: true, killzone: 'POST_COMEX', cls: 'is-wait', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'OB', tf: 'M15' },
+    livePrice: 3632.5
+  });
+  assert.equal(postComexWait.state, 'WAIT');
+  assert.match(postComexWait.badge, /PASCA-COMEX/);
+
+  const asiaSidewaysWait = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: true, isAsiaAccumulation: true, isAsiaSidewaysWait: true, isOffKillzone: true, killzone: 'ASIA_ACCUMULATION', cls: 'is-wait', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'OB', tf: 'M15' },
+    livePrice: 3632.5
+  });
+  assert.equal(asiaSidewaysWait.state, 'WAIT');
+  assert.match(asiaSidewaysWait.badge, /ASIA SIDEWAYS/);
+
+  const asiaDirectionalReady = resolvePrimaryDecisionReason({
+    side: 'BUY',
+    verdict: { skip: false, isAsiaAccumulation: true, isAsiaDirectionalActive: true, isOffKillzone: false, killzone: 'ASIA_ACCUMULATION', cls: 'is-ready', checks: [] },
+    zone: { low: 3630, high: 3635, kind: 'FVG', tf: 'M15' },
+    livePrice: 3632.5,
+    isInPlay: true
+  });
+  assert.equal(asiaDirectionalReady.state, 'READY');
+  assert.match(asiaDirectionalReady.badge, /SIAP EKSEKUSI/);
+});
+
+test('formatLotCtaPreview: shows truthful lot + dollar risk, 0.00 lot on lock/skip, and over-risk warning on small accounts', () => {
+  const normal = formatLotCtaPreview({
+    plan: { side: 'BUY', entry: 3650, sl: 3642, tp1: 3666, suggestedRiskPct: 1.5 },
+    balanceUsd: 5000,
+    baseRiskPct: 1.5,
+    calculateLotFn: calculateLotAndRisk
+  });
+  assert.equal(normal.tone, 'ready');
+  assert.equal(normal.blocked, false);
+  assert.match(normal.text, /^0\.09 lot · \$72$/);
+
+  const locked = formatLotCtaPreview({
+    plan: { side: 'SELL', entry: 3660, sl: 3668, tp1: 3644, suggestedRiskPct: 0 },
+    balanceUsd: 5000,
+    baseRiskPct: 1.5,
+    newsLocked: true,
+    calculateLotFn: calculateLotAndRisk
+  });
+  assert.equal(locked.tone, 'hold');
+  assert.equal(locked.blocked, true);
+  assert.equal(locked.text, '0.00 lot · Tahan');
+
+  const overRisk = formatLotCtaPreview({
+    plan: { side: 'BUY', entry: 3650, sl: 3642, tp1: 3666, suggestedRiskPct: 1.0 },
+    balanceUsd: 100,
+    baseRiskPct: 1.0,
+    calculateLotFn: calculateLotAndRisk
+  });
+  assert.equal(overRisk.tone, 'warn');
+  assert.match(overRisk.text, /0\.01 lot · Over-risk \(8\.0%\)/);
+});
+
 
 

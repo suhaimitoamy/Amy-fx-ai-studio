@@ -977,7 +977,11 @@ async function loadSentiment(isBackground = false, forceCtxRefresh = false) {
   if (statusEl) {
     const isOffline = liveQuotesCount === 0;
     const calSummary = usdEvents.length > 0
-      ? `${todayUsd.length} agenda USD hari ini`
+      ? (todayUsd.length > 0
+        ? `${todayUsd.length} agenda USD hari ini`
+        : (k.displayEvents.length > 0
+          ? `0 agenda hari ini · ${k.displayEvents.length} agenda USD terdekat`
+          : '0 agenda USD hari ini'))
       : 'Kalender offline';
     statusEl.textContent = isOffline ? `Data makro offline · ${calSummary}` : calSummary;
   }

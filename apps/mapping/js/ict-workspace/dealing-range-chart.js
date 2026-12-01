@@ -114,14 +114,209 @@ export function computeDealingRangeZones({
   };
 }
 
+/**
+ * Pure Current Price Position & Dynamic Boundary State evaluator.
+ * Shared by both the Lightweight Charts canvas overlay and the
+ * precision Dealing Range Position Meter in the Mapping Cockpit.
+ */
+export function computeDealingRangePosition({
+  low = NaN,
+  high = NaN,
+  eq = NaN,
+  livePrice = NaN,
+  topName = 'BSL',
+  botName = 'SSL',
+  isBslSwept = false,
+  isSslSwept = false,
+  isBullBreakout = false,
+  isBearBreakdown = false
+} = {}) {
+  const lo = toFinite(low);
+  const hi = toFinite(high);
+  const price = toFinite(livePrice);
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo || !Number.isFinite(price) || price <= 0) {
+    return { valid: false };
+  }
+  const span = hi - lo;
+  const mid = Number.isFinite(toFinite(eq)) ? toFinite(eq) : (lo + hi) / 2;
+  const rawPct = ((price - lo) / span) * 100;
+  const clampedPct = Math.max(0, Math.min(100, rawPct));
+  const roundedPct = Math.round(clampedPct);
+  const tName = String(topName || 'BSL');
+  const bName = String(botName || 'SSL');
+
+  let outOfRange = 'INSIDE';
+  let overflowUsd = 0;
+  if (price > hi) {
+    outOfRange = 'ABOVE';
+    overflowUsd = Number((price - hi).toFixed(2));
+  } else if (price < lo) {
+    outOfRange = 'BELOW';
+    overflowUsd = Number((lo - price).toFixed(2));
+  }
+
+  const topStatus = isBullBreakout ? 'BREAK' : (isBslSwept || outOfRange === 'ABOVE' ? 'SWEPT' : 'INTACT');
+  const botStatus = isBearBreakdown ? 'BREAK' : (isSslSwept || outOfRange === 'BELOW' ? 'SWEPT' : 'INTACT');
+
+  let zoneKey = 'no_trade_eq';
+  let zoneLabel = 'Equilibrium · No-Trade';
+  let shortZoneLabel = 'EQ · No-Trade';
+  let tone = 'eq';
+
+  if (isBullBreakout || (outOfRange === 'ABOVE' && rawPct > 102)) {
+    zoneKey = 'breakout_bull';
+    zoneLabel = `Breakout di atas ${tName}`;
+    shortZoneLabel = `Breakout > ${tName}`;
+    tone = 'break';
+  } else if (isBearBreakdown || (outOfRange === 'BELOW' && rawPct < -2)) {
+    zoneKey = 'breakdown_bear';
+    zoneLabel = `Breakdown di bawah ${bName}`;
+    shortZoneLabel = `Breakdown < ${bName}`;
+    tone = 'break';
+  } else if (isBslSwept || outOfRange === 'ABOVE') {
+    zoneKey = 'swept_bsl';
+    zoneLabel = `Sweep ${tName} · Extreme Premium`;
+    shortZoneLabel = `Sweep ${tName}`;
+    tone = 'break';
+  } else if (isSslSwept || outOfRange === 'BELOW') {
+    zoneKey = 'swept_ssl';
+    zoneLabel = `Sweep ${bName} · Extreme Discount`;
+    shortZoneLabel = `Sweep ${bName}`;
+    tone = 'break';
+  } else if (rawPct > 79) {
+    zoneKey = 'extreme_premium';
+    zoneLabel = 'Extreme Premium';
+    shortZoneLabel = 'Ext. Premium';
+    tone = 'sell';
+  } else if (rawPct >= 62) {
+    zoneKey = 'ote_sell';
+    zoneLabel = 'OTE Sell (62–79%)';
+    shortZoneLabel = 'OTE Sell';
+    tone = 'sell';
+  } else if (rawPct > 52.5) {
+    zoneKey = 'premium';
+    zoneLabel = 'Zona Premium';
+    shortZoneLabel = 'Zona Premium';
+    tone = 'sell';
+  } else if (rawPct >= 47.5) {
+    zoneKey = 'no_trade_eq';
+    zoneLabel = 'Equilibrium · No-Trade';
+    shortZoneLabel = 'EQ · No-Trade';
+    tone = 'eq';
+  } else if (rawPct > 38) {
+    zoneKey = 'discount';
+    zoneLabel = 'Zona Diskon';
+    shortZoneLabel = 'Zona Diskon';
+    tone = 'buy';
+  } else if (rawPct >= 21) {
+    zoneKey = 'ote_buy';
+    zoneLabel = 'OTE Buy (21–38%)';
+    shortZoneLabel = 'OTE Buy';
+    tone = 'buy';
+  } else {
+    zoneKey = 'extreme_discount';
+    zoneLabel = 'Extreme Discount';
+    shortZoneLabel = 'Ext. Discount';
+    tone = 'buy';
+  }
+
+  const shortPctText = outOfRange === 'ABOVE'
+    ? `>100% (+$${overflowUsd.toFixed(2)})`
+    : (outOfRange === 'BELOW' ? `<0% (-$${overflowUsd.toFixed(2)})` : `${roundedPct}%`);
+  const markerPctLabel = outOfRange === 'ABOVE'
+    ? '>100%'
+    : (outOfRange === 'BELOW' ? '<0%' : `${roundedPct}%`);
+
+  const eqDelta = Number((price - mid).toFixed(2));
+  const eqDeltaText = `${eqDelta >= 0 ? '+' : '-'}$${Math.abs(eqDelta).toFixed(2)} dari EQ`;
+
+  const highFixed = Number(hi.toFixed(2));
+  const lowFixed = Number(lo.toFixed(2));
+
+  return {
+    valid: true,
+    livePrice: Number(price.toFixed(2)),
+    low: lowFixed,
+    high: highFixed,
+    eq: Number(mid.toFixed(2)),
+    span: Number(span.toFixed(2)),
+    rawPct: Number(rawPct.toFixed(1)),
+    clampedPct: Number(clampedPct.toFixed(1)),
+    verticalBottomPct: Number(clampedPct.toFixed(1)),
+    roundedPct,
+    shortPctText,
+    markerPctLabel,
+    outOfRange,
+    overflowUsd,
+    zoneKey,
+    zoneLabel,
+    shortZoneLabel,
+    tone,
+    eqDelta,
+    eqDeltaText,
+    topName: tName,
+    botName: bName,
+    boundaryState: { topStatus, botStatus },
+    topBoundaryHighlight: {
+      status: topStatus,
+      breached: topStatus !== 'INTACT',
+      pct: 100,
+      price: highFixed,
+      label: tName
+    },
+    bottomBoundaryHighlight: {
+      status: botStatus,
+      breached: botStatus !== 'INTACT',
+      pct: 0,
+      price: lowFixed,
+      label: bName
+    }
+  };
+}
+
+const NY_WEEKEND_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+  weekday: 'short'
+});
+
+const WITA_CROSSHAIR_FMT = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Makassar',
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+});
+
+const WITA_DAY_FMT = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Makassar',
+  day: '2-digit',
+  month: 'short'
+});
+
+const WITA_HM_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Makassar',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+});
+
 function isWeekendClosure(timeSec) {
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', weekday: 'short'
-    }).formatToParts(new Date(timeSec * 1000));
-    const values = Object.fromEntries(parts.map(x => [x.type, x.value]));
-    const weekday = values.weekday;
-    const hour = Number(values.hour) + Number(values.minute) / 60;
+    const parts = NY_WEEKEND_FMT.formatToParts(new Date(timeSec * 1000));
+    let weekday = '';
+    let h = 0;
+    let m = 0;
+    for (let i = 0; i < parts.length; i += 1) {
+      const p = parts[i];
+      if (p.type === 'weekday') weekday = p.value;
+      else if (p.type === 'hour') h = Number(p.value || 0);
+      else if (p.type === 'minute') m = Number(p.value || 0);
+    }
+    const hour = h + m / 60;
     if (weekday === 'Sat') return true;
     if (weekday === 'Sun') return hour < 17;
     if (weekday === 'Fri') return hour >= 17;
@@ -137,17 +332,19 @@ function formatWitaCrosshairTime(timeSec) {
   const ts = typeof timeSec === 'number' ? timeSec : Number(timeSec);
   if (!Number.isFinite(ts) || ts <= 0) return '';
   try {
-    const d = new Date(ts * 1000);
-    const parts = new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Makassar',
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(d);
-    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
-    return `${p.day} ${p.month} ${p.hour}:${p.minute} WITA`;
+    const parts = WITA_CROSSHAIR_FMT.formatToParts(new Date(ts * 1000));
+    let day = '';
+    let month = '';
+    let hour = '';
+    let minute = '';
+    for (let i = 0; i < parts.length; i += 1) {
+      const x = parts[i];
+      if (x.type === 'day') day = x.value;
+      else if (x.type === 'month') month = x.value;
+      else if (x.type === 'hour') hour = x.value;
+      else if (x.type === 'minute') minute = x.value;
+    }
+    return `${day} ${month} ${hour}:${minute} WITA`;
   } catch (_) {
     return '';
   }
@@ -159,20 +356,17 @@ function formatWitaTickMark(timeSec, tickMarkType) {
   try {
     const d = new Date(ts * 1000);
     if (tickMarkType <= 2) {
-      return new Intl.DateTimeFormat('id-ID', {
-        timeZone: 'Asia/Makassar',
-        day: '2-digit',
-        month: 'short'
-      }).format(d);
+      return WITA_DAY_FMT.format(d);
     }
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Makassar',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(d);
-    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
-    return `${p.hour}:${p.minute}`;
+    const parts = WITA_HM_FMT.formatToParts(d);
+    let hour = '';
+    let minute = '';
+    for (let i = 0; i < parts.length; i += 1) {
+      const x = parts[i];
+      if (x.type === 'hour') hour = x.value;
+      else if (x.type === 'minute') minute = x.value;
+    }
+    return `${hour}:${minute}`;
   } catch (_) {
     return '';
   }
@@ -214,7 +408,28 @@ function getThemePalette() {
       poiSellFill: 'rgba(220, 38, 38, 0.14)',
       poiSellStroke: 'rgba(220, 38, 38, 0.55)',
       poiBuyFill: 'rgba(5, 150, 105, 0.14)',
-      poiBuyStroke: 'rgba(5, 150, 105, 0.55)'
+      poiBuyStroke: 'rgba(5, 150, 105, 0.55)',
+      outsideVeil: 'rgba(15, 23, 42, 0.065)',
+      topBoundGlow: 'rgba(220, 38, 38, 0.28)',
+      topBoundGlowOuter: 'rgba(220, 38, 38, 0.14)',
+      topGlowShadow: 'rgba(220, 38, 38, 0.48)',
+      topCoreLine: '#FCA5A5',
+      botBoundGlow: 'rgba(5, 150, 105, 0.28)',
+      botBoundGlowOuter: 'rgba(5, 150, 105, 0.14)',
+      botGlowShadow: 'rgba(5, 150, 105, 0.48)',
+      botCoreLine: '#6EE7B7',
+      breachGlow: 'rgba(217, 119, 6, 0.34)',
+      breachGlowOuter: 'rgba(217, 119, 6, 0.16)',
+      breachGlowShadow: 'rgba(217, 119, 6, 0.55)',
+      breachCoreLine: '#FDE68A',
+      breachLine: '#D97706',
+      corridorRightBorder: 'rgba(15, 23, 42, 0.14)',
+      liveSell: '#DC2626',
+      liveBuy: '#059669',
+      liveEq: '#B45309',
+      liveBreak: '#D97706',
+      liveBadgeBg: 'rgba(15, 23, 42, 0.90)',
+      liveBadgeText: '#FFFFFF'
     };
   }
   return {
@@ -240,14 +455,35 @@ function getThemePalette() {
     oteBuyStroke: 'rgba(52, 211, 153, 0.38)',
     eqFill: 'rgba(245, 196, 81, 0.095)',
     eqHatch: 'rgba(245, 196, 81, 0.18)',
-    badgeBg: 'rgba(6, 9, 15, 0.86)',
+    badgeBg: 'rgba(6, 9, 15, 0.88)',
     sellText: '#FCA5A5',
     buyText: '#6EE7B7',
     eqText: '#F5C451',
     poiSellFill: 'rgba(239, 68, 68, 0.20)',
     poiSellStroke: 'rgba(248, 113, 113, 0.62)',
     poiBuyFill: 'rgba(16, 185, 129, 0.20)',
-    poiBuyStroke: 'rgba(52, 211, 153, 0.62)'
+    poiBuyStroke: 'rgba(52, 211, 153, 0.62)',
+    outsideVeil: 'rgba(2, 6, 14, 0.50)',
+    topBoundGlow: 'rgba(248, 113, 113, 0.36)',
+    topBoundGlowOuter: 'rgba(248, 113, 113, 0.16)',
+    topGlowShadow: 'rgba(248, 113, 113, 0.78)',
+    topCoreLine: '#FECACA',
+    botBoundGlow: 'rgba(52, 211, 153, 0.36)',
+    botBoundGlowOuter: 'rgba(52, 211, 153, 0.16)',
+    botGlowShadow: 'rgba(52, 211, 153, 0.78)',
+    botCoreLine: '#A7F3D0',
+    breachGlow: 'rgba(245, 196, 81, 0.40)',
+    breachGlowOuter: 'rgba(245, 196, 81, 0.18)',
+    breachGlowShadow: 'rgba(245, 196, 81, 0.82)',
+    breachCoreLine: '#FEF3C7',
+    breachLine: '#F5C451',
+    corridorRightBorder: 'rgba(148, 163, 184, 0.22)',
+    liveSell: '#F87171',
+    liveBuy: '#34D399',
+    liveEq: '#F5C451',
+    liveBreak: '#FBBF24',
+    liveBadgeBg: 'rgba(15, 23, 42, 0.94)',
+    liveBadgeText: '#F8FAFC'
   };
 }
 
@@ -265,6 +501,7 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
   let currentTf = 'M15';
   let currentMode = 'M15';
   let currentPois = { buy: null, sell: null };
+  let currentLivePrice = NaN;
   let dataKey = '';
   let priceLinesKey = '';
   let priceLines = [];
@@ -424,33 +661,39 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
     if (yHigh == null || yLow == null || yEq == null) return;
 
     const p = palette;
+    const spineX = 8;
+    const badgeLeftX = 20;
     const placedBadges = [];
     // Reserve top-left safe band for OHLC HUD
-    placedBadges.push({ left: 0, right: Math.min(plotRight, 265), top: 0, bottom: 24 });
+    placedBadges.push({ left: 0, right: Math.min(plotRight, 268), top: 0, bottom: 25 });
 
-    const drawBadge = (text, bxReq, byCenter, textColor, borderColor, alignRight = false) => {
-      if (!text) return;
+    const drawBadge = (text, bxReq, byCenter, textColor, borderColor, alignRight = false, bgOverride = null, glowColor = null) => {
+      if (!text) return false;
       ctx.font = "700 9.5px ui-monospace, 'SFMono-Regular', Menlo, monospace";
       const tw = ctx.measureText(text).width;
-      const padX = 5;
+      const padX = 5.5;
       const boxW = tw + padX * 2;
-      const boxH = 15;
+      const boxH = 15.5;
       const bx = alignRight
-        ? Math.max(6, Math.min(bxReq - boxW, plotRight - boxW - 6))
-        : Math.max(6, Math.min(bxReq, plotRight - boxW - 6));
+        ? Math.max(badgeLeftX, Math.min(bxReq - boxW, plotRight - boxW - 6))
+        : Math.max(badgeLeftX, Math.min(bxReq, plotRight - boxW - 6));
       const by = byCenter - boxH / 2;
-      if (by < 2 || by + boxH > plotBottom - 2) return;
+      if (by < 2 || by + boxH > plotBottom - 2) return false;
 
       const rect = { left: bx, right: bx + boxW, top: by, bottom: by + boxH };
       const collides = placedBadges.some(b =>
         rect.left < b.right + 3 && rect.right > b.left - 3 &&
         rect.top < b.bottom + 2 && rect.bottom > b.top - 2
       );
-      if (collides) return;
+      if (collides) return false;
       placedBadges.push(rect);
 
       ctx.save();
-      ctx.fillStyle = p.badgeBg;
+      if (glowColor) {
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = p.light ? 6 : 10;
+      }
+      ctx.fillStyle = bgOverride || p.badgeBg;
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') {
         ctx.roundRect(bx, by, boxW, boxH, 3.5);
@@ -459,12 +702,14 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
       }
       ctx.fill();
       ctx.strokeStyle = borderColor;
-      ctx.lineWidth = 0.85;
+      ctx.lineWidth = glowColor ? 1.3 : 0.9;
       ctx.stroke();
+      ctx.shadowBlur = 0;
       ctx.fillStyle = textColor;
       ctx.textBaseline = 'middle';
       ctx.fillText(text, bx + padX, by + boxH / 2 + 0.3);
       ctx.restore();
+      return true;
     };
 
     ctx.save();
@@ -472,60 +717,244 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
     ctx.rect(0, 0, plotRight, plotBottom);
     ctx.clip();
 
+    // 0. Outside-Range Subtle Dimming Veil — frames the active [0%..100%] Dealing Range cleanly
+    if (yHigh > 0) {
+      ctx.fillStyle = p.outsideVeil;
+      ctx.fillRect(0, 0, plotRight, Math.min(plotBottom, yHigh));
+    }
+    if (yLow < plotBottom) {
+      const belowStart = Math.max(0, yLow);
+      ctx.fillStyle = p.outsideVeil;
+      ctx.fillRect(0, belowStart, plotRight, plotBottom - belowStart);
+    }
+
     // 1. Subtle Premium (52.5%..100%) and Discount (0%..47.5%) vertical gradients
     if (yNtHi != null && yNtHi > yHigh) {
       const gradPrem = ctx.createLinearGradient(0, yHigh, 0, yNtHi);
       gradPrem.addColorStop(0, p.premTop);
       gradPrem.addColorStop(1, p.premBot);
       ctx.fillStyle = gradPrem;
-      ctx.fillRect(0, yHigh, plotRight, yNtHi - yHigh);
+      ctx.fillRect(spineX, yHigh, plotRight - spineX, yNtHi - yHigh);
     }
     if (yNtLo != null && yLow > yNtLo) {
       const gradDisc = ctx.createLinearGradient(0, yNtLo, 0, yLow);
       gradDisc.addColorStop(0, p.discTop);
       gradDisc.addColorStop(1, p.discBot);
       ctx.fillStyle = gradDisc;
-      ctx.fillRect(0, yNtLo, plotRight, yLow - yNtLo);
+      ctx.fillRect(spineX, yNtLo, plotRight - spineX, yLow - yNtLo);
+    }
+
+    // Resolve Current Price Position & Dynamic Boundary State once (SSOT for both boundaries and live beacon)
+    const fallbackClose = activeBar?.close ?? currentCandles[currentCandles.length - 1]?.close;
+    const liveVal = Number.isFinite(currentLivePrice) && currentLivePrice > 0 ? currentLivePrice : fallbackClose;
+    const posState = computeDealingRangePosition({
+      low: currentZones.low,
+      high: currentZones.high,
+      eq: currentZones.eq,
+      livePrice: liveVal,
+      topName: currentZones.topName,
+      botName: currentZones.botName,
+      isBslSwept: currentZones.isBslSwept,
+      isSslSwept: currentZones.isSslSwept,
+      isBullBreakout: currentZones.isBullBreakout,
+      isBearBreakdown: currentZones.isBearBreakdown
+    });
+
+    // 1b. Dynamic Top & Bottom Range Boundary Highlights (luminous dual-layer border + glow + corner brackets + axis pointers)
+    const topStatus = posState.valid
+      ? posState.topBoundaryHighlight.status
+      : (currentZones.isBullBreakout ? 'BREAK' : (currentZones.isBslSwept ? 'SWEPT' : 'INTACT'));
+    const botStatus = posState.valid
+      ? posState.bottomBoundaryHighlight.status
+      : (currentZones.isBearBreakdown ? 'BREAK' : (currentZones.isSslSwept ? 'SWEPT' : 'INTACT'));
+    const topBreached = topStatus !== 'INTACT';
+    const botBreached = botStatus !== 'INTACT';
+    const topRailColor = topBreached ? p.breachLine : p.sellLine;
+    const botRailColor = botBreached ? p.breachLine : p.buyLine;
+    const topGlowShadow = topBreached ? p.breachGlowShadow : p.topGlowShadow;
+    const botGlowShadow = botBreached ? p.breachGlowShadow : p.botGlowShadow;
+    const topCoreLine = topBreached ? p.breachCoreLine : p.topCoreLine;
+    const botCoreLine = botBreached ? p.breachCoreLine : p.botCoreLine;
+    const bracketLen = 18;
+    const bracketDrop = 12;
+    const rightEdgeX = plotRight - 1.5;
+
+    // Subtle vertical corridor border on the right plot edge framing [High..Low]
+    if (yLow > yHigh + 4) {
+      const frameTop = Math.max(0, yHigh);
+      const frameBot = Math.min(plotBottom, yLow);
+      if (frameBot > frameTop) {
+        ctx.save();
+        ctx.strokeStyle = p.corridorRightBorder;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(rightEdgeX, frameTop);
+        ctx.lineTo(rightEdgeX, frameBot);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    if (yHigh > -20 && yHigh < plotBottom + 20) {
+      // Luminous symmetric outer + inner glow aura around Top Price Level (High)
+      const topOuterSpan = topBreached ? 14 : 9;
+      const topInnerSpan = topBreached ? 26 : 22;
+      const gradTop = ctx.createLinearGradient(0, yHigh - topOuterSpan, 0, yHigh + topInnerSpan);
+      const peakStop = topOuterSpan / (topOuterSpan + topInnerSpan);
+      gradTop.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      gradTop.addColorStop(Math.max(0.05, peakStop - 0.14), topBreached ? p.breachGlowOuter : p.topBoundGlowOuter);
+      gradTop.addColorStop(peakStop, topBreached ? p.breachGlow : p.topBoundGlow);
+      gradTop.addColorStop(Math.min(0.95, peakStop + 0.18), topBreached ? p.breachGlowOuter : p.topBoundGlowOuter);
+      gradTop.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = gradTop;
+      ctx.fillRect(spineX, yHigh - topOuterSpan, rightEdgeX - spineX, topOuterSpan + topInnerSpan);
+
+      // Glowing primary boundary border + crisp specular core + corner brackets (┌ ... ┐) + right-axis pointer
+      ctx.save();
+      ctx.shadowColor = topGlowShadow;
+      ctx.shadowBlur = p.light ? 8 : 13;
+      ctx.strokeStyle = topRailColor;
+      ctx.lineWidth = topBreached ? 3 : 2.6;
+      ctx.setLineDash(topBreached ? [7, 3] : []);
+      ctx.beginPath();
+      ctx.moveTo(spineX, yHigh);
+      ctx.lineTo(rightEdgeX, yHigh);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Specular inner core hairline for razor-sharp definition
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = topCoreLine;
+      ctx.globalAlpha = p.light ? 0.55 : 0.72;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(spineX + 2, yHigh);
+      ctx.lineTo(rightEdgeX - 4, yHigh);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Glowing corner brackets framing the top of the Dealing Range
+      ctx.shadowColor = topGlowShadow;
+      ctx.shadowBlur = p.light ? 6 : 10;
+      ctx.strokeStyle = topRailColor;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'square';
+      ctx.beginPath();
+      ctx.moveTo(spineX, yHigh + bracketDrop);
+      ctx.lineTo(spineX, yHigh);
+      ctx.lineTo(spineX + bracketLen, yHigh);
+      ctx.moveTo(rightEdgeX - bracketLen, yHigh);
+      ctx.lineTo(rightEdgeX, yHigh);
+      ctx.lineTo(rightEdgeX, yHigh + bracketDrop);
+      ctx.stroke();
+
+      // Right-edge triangular pointer anchoring directly into the High price-axis badge
+      ctx.fillStyle = topRailColor;
+      ctx.beginPath();
+      ctx.moveTo(plotRight, yHigh);
+      ctx.lineTo(plotRight - 6, yHigh - 4);
+      ctx.lineTo(plotRight - 6, yHigh + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (yLow > -20 && yLow < plotBottom + 20) {
+      // Luminous symmetric outer + inner glow aura around Bottom Price Level (Low)
+      const botInnerSpan = botBreached ? 26 : 22;
+      const botOuterSpan = botBreached ? 14 : 9;
+      const gradBot = ctx.createLinearGradient(0, yLow - botInnerSpan, 0, yLow + botOuterSpan);
+      const peakStop = botInnerSpan / (botInnerSpan + botOuterSpan);
+      gradBot.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      gradBot.addColorStop(Math.max(0.05, peakStop - 0.18), botBreached ? p.breachGlowOuter : p.botBoundGlowOuter);
+      gradBot.addColorStop(peakStop, botBreached ? p.breachGlow : p.botBoundGlow);
+      gradBot.addColorStop(Math.min(0.95, peakStop + 0.14), botBreached ? p.breachGlowOuter : p.botBoundGlowOuter);
+      gradBot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = gradBot;
+      ctx.fillRect(spineX, yLow - botInnerSpan, rightEdgeX - spineX, botInnerSpan + botOuterSpan);
+
+      // Glowing primary boundary border + crisp specular core + corner brackets (└ ... ┘) + right-axis pointer
+      ctx.save();
+      ctx.shadowColor = botGlowShadow;
+      ctx.shadowBlur = p.light ? 8 : 13;
+      ctx.strokeStyle = botRailColor;
+      ctx.lineWidth = botBreached ? 3 : 2.6;
+      ctx.setLineDash(botBreached ? [7, 3] : []);
+      ctx.beginPath();
+      ctx.moveTo(spineX, yLow);
+      ctx.lineTo(rightEdgeX, yLow);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Specular inner core hairline for razor-sharp definition
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = botCoreLine;
+      ctx.globalAlpha = p.light ? 0.55 : 0.72;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(spineX + 2, yLow);
+      ctx.lineTo(rightEdgeX - 4, yLow);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Glowing corner brackets framing the bottom of the Dealing Range
+      ctx.shadowColor = botGlowShadow;
+      ctx.shadowBlur = p.light ? 6 : 10;
+      ctx.strokeStyle = botRailColor;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'square';
+      ctx.beginPath();
+      ctx.moveTo(spineX, yLow - bracketDrop);
+      ctx.lineTo(spineX, yLow);
+      ctx.lineTo(spineX + bracketLen, yLow);
+      ctx.moveTo(rightEdgeX - bracketLen, yLow);
+      ctx.lineTo(rightEdgeX, yLow);
+      ctx.lineTo(rightEdgeX, yLow - bracketDrop);
+      ctx.stroke();
+
+      // Right-edge triangular pointer anchoring directly into the Low price-axis badge
+      ctx.fillStyle = botRailColor;
+      ctx.beginPath();
+      ctx.moveTo(plotRight, yLow);
+      ctx.lineTo(plotRight - 6, yLow - 4);
+      ctx.lineTo(plotRight - 6, yLow + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     // 2. OTE Sell Band (62%–79%)
     if (yOteSellHi != null && yOteSellLo != null && yOteSellLo > yOteSellHi) {
       const hBand = yOteSellLo - yOteSellHi;
       ctx.fillStyle = p.oteSellFill;
-      ctx.fillRect(0, yOteSellHi, plotRight, hBand);
+      ctx.fillRect(spineX, yOteSellHi, plotRight - spineX, hBand);
       ctx.strokeStyle = p.oteSellStroke;
       ctx.lineWidth = 0.85;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(0, yOteSellHi);
+      ctx.moveTo(spineX, yOteSellHi);
       ctx.lineTo(plotRight, yOteSellHi);
-      ctx.moveTo(0, yOteSellLo);
+      ctx.moveTo(spineX, yOteSellLo);
       ctx.lineTo(plotRight, yOteSellLo);
       ctx.stroke();
       ctx.setLineDash([]);
-      if (hBand >= 14) {
-        drawBadge('OTE SELL · 62–79%', 8, yOteSellHi + Math.min(11, hBand / 2), p.sellText, p.oteSellStroke);
-      }
     }
 
     // 3. OTE Buy Band (21%–38%)
     if (yOteBuyHi != null && yOteBuyLo != null && yOteBuyLo > yOteBuyHi) {
       const hBand = yOteBuyLo - yOteBuyHi;
       ctx.fillStyle = p.oteBuyFill;
-      ctx.fillRect(0, yOteBuyHi, plotRight, hBand);
+      ctx.fillRect(spineX, yOteBuyHi, plotRight - spineX, hBand);
       ctx.strokeStyle = p.oteBuyStroke;
       ctx.lineWidth = 0.85;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
-      ctx.moveTo(0, yOteBuyHi);
+      ctx.moveTo(spineX, yOteBuyHi);
       ctx.lineTo(plotRight, yOteBuyHi);
-      ctx.moveTo(0, yOteBuyLo);
+      ctx.moveTo(spineX, yOteBuyLo);
       ctx.lineTo(plotRight, yOteBuyLo);
       ctx.stroke();
       ctx.setLineDash([]);
-      if (hBand >= 14) {
-        drawBadge('OTE BUY · 21–38%', 8, yOteBuyLo - Math.min(11, hBand / 2), p.buyText, p.oteBuyStroke);
-      }
     }
 
     // 4. No-Trade EQ Band (47.5%–52.5%) with subtle diagonal hatch
@@ -533,22 +962,174 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
       const ntH = Math.max(8, yNtLo - yNtHi);
       const ntTop = yEq - ntH / 2;
       ctx.fillStyle = p.eqFill;
-      ctx.fillRect(0, ntTop, plotRight, ntH);
+      ctx.fillRect(spineX, ntTop, plotRight - spineX, ntH);
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, ntTop, plotRight, ntH);
+      ctx.rect(spineX, ntTop, plotRight - spineX, ntH);
       ctx.clip();
       ctx.strokeStyle = p.eqHatch;
       ctx.lineWidth = 1;
-      for (let gx = -ntH; gx < plotRight + ntH; gx += 9) {
+      for (let gx = spineX - ntH; gx < plotRight + ntH; gx += 9) {
         ctx.beginPath();
         ctx.moveTo(gx, ntTop + ntH);
         ctx.lineTo(gx + ntH, ntTop);
         ctx.stroke();
       }
       ctx.restore();
-      drawBadge('EQ 50% · NO-TRADE', 8, yEq, p.eqText, p.eqLine + '66');
+    }
+
+    // 4b. Left-Edge Dynamic Range Boundary Caliper Spine (0% SSL/PDL ↔ 50% EQ ↔ 100% BSL/PDH)
+    const topCapColor = topBreached ? p.breachLine : p.sellLine;
+    const botCapColor = botBreached ? p.breachLine : p.buyLine;
+    const clampedTopY = Math.max(2, Math.min(plotBottom - 2, yHigh));
+    const clampedBotY = Math.max(2, Math.min(plotBottom - 2, yLow));
+    const clampedEqY = Math.max(clampedTopY, Math.min(clampedBotY, yEq));
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    // Upper Premium half of caliper
+    ctx.strokeStyle = topCapColor;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(spineX, clampedTopY);
+    ctx.lineTo(spineX, clampedEqY);
+    ctx.stroke();
+
+    // Lower Discount half of caliper
+    ctx.strokeStyle = botCapColor;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(spineX, clampedEqY);
+    ctx.lineTo(spineX, clampedBotY);
+    ctx.stroke();
+
+    // Crisp horizontal boundary end-caps at 100% and 0%
+    ctx.lineWidth = 2.2;
+    if (yHigh >= -2 && yHigh <= plotBottom + 2) {
+      ctx.strokeStyle = topCapColor;
+      ctx.beginPath();
+      ctx.moveTo(spineX - 3, yHigh);
+      ctx.lineTo(spineX + 9, yHigh);
+      ctx.stroke();
+    }
+    if (yLow >= -2 && yLow <= plotBottom + 2) {
+      ctx.strokeStyle = botCapColor;
+      ctx.beginPath();
+      ctx.moveTo(spineX - 3, yLow);
+      ctx.lineTo(spineX + 9, yLow);
+      ctx.stroke();
+    }
+
+    // Center 50% EQ notch on caliper
+    if (yEq >= 2 && yEq <= plotBottom - 2) {
+      ctx.strokeStyle = p.eqLine;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(spineX - 2.5, yEq);
+      ctx.lineTo(spineX + 7, yEq);
+      ctx.stroke();
+    }
+
+    // Subtle OTE tick marks along caliper (79%, 62%, 38%, 21%)
+    ctx.lineWidth = 1.1;
+    [
+      [yOteSellHi, p.oteSellStroke],
+      [yOteSellLo, p.oteSellStroke],
+      [yOteBuyHi, p.oteBuyStroke],
+      [yOteBuyLo, p.oteBuyStroke]
+    ].forEach(([ty, col]) => {
+      if (ty != null && ty > 3 && ty < plotBottom - 3) {
+        ctx.strokeStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(spineX + 1, ty);
+        ctx.lineTo(spineX + 5.5, ty);
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+
+    // 4c. On-Canvas Current Price Position Beacon (Highest Visual Priority)
+    if (posState.valid) {
+      const yLive = yOf(posState.livePrice);
+      if (yLive != null) {
+        const liveColor = posState.tone === 'sell'
+          ? p.liveSell
+          : (posState.tone === 'buy'
+            ? p.liveBuy
+            : (posState.tone === 'break' ? p.liveBreak : p.liveEq));
+        const markerY = Math.max(8, Math.min(plotBottom - 8, yLive));
+
+        // Subtle live position horizontal reference ray across range corridor
+        if (yLive >= 1 && yLive <= plotBottom - 1) {
+          ctx.save();
+          ctx.strokeStyle = liveColor;
+          ctx.globalAlpha = p.light ? 0.52 : 0.45;
+          ctx.lineWidth = 1.1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(spineX + 6, yLive);
+          ctx.lineTo(plotRight, yLive);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Precision diamond pointer pinned directly to the left range caliper spine
+        ctx.save();
+        ctx.translate(spineX, markerY);
+        ctx.fillStyle = liveColor;
+        ctx.strokeStyle = p.bg;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, -5.2);
+        ctx.lineTo(5.2, 0);
+        ctx.lineTo(0, 5.2);
+        ctx.lineTo(-5.2, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Compact Current Price Position callout badge next to caliper
+        const liveTag = posState.outOfRange === 'ABOVE'
+          ? `NOW >100% ▲`
+          : (posState.outOfRange === 'BELOW' ? `NOW <0% ▼` : `NOW ${posState.roundedPct}%`);
+        drawBadge(liveTag, badgeLeftX, markerY, p.liveBadgeText, liveColor, false, p.liveBadgeBg);
+      }
+    }
+
+    // 4d. Highlighted Top & Bottom Range Boundary Price Badges (with subtle luminous border glow)
+    const topLabelSuffix = topBreached ? ` · ${topStatus}` : '';
+    const botLabelSuffix = botBreached ? ` · ${botStatus}` : '';
+    drawBadge(
+      `${currentZones.topName} 100% · $${currentZones.high.toFixed(2)}${topLabelSuffix}`,
+      badgeLeftX,
+      yHigh + 11,
+      topBreached ? p.eqText : p.sellText,
+      topCapColor,
+      false,
+      null,
+      topGlowShadow
+    );
+    drawBadge(
+      `${currentZones.botName} 0% · $${currentZones.low.toFixed(2)}${botLabelSuffix}`,
+      badgeLeftX,
+      yLow - 11,
+      botBreached ? p.eqText : p.buyText,
+      botCapColor,
+      false,
+      null,
+      botGlowShadow
+    );
+
+    if (yOteSellHi != null && yOteSellLo != null && (yOteSellLo - yOteSellHi) >= 14) {
+      drawBadge('OTE SELL · 62–79%', badgeLeftX, yOteSellHi + Math.min(11, (yOteSellLo - yOteSellHi) / 2), p.sellText, p.oteSellStroke);
+    }
+    if (yOteBuyHi != null && yOteBuyLo != null && (yOteBuyLo - yOteBuyHi) >= 14) {
+      drawBadge('OTE BUY · 21–38%', badgeLeftX, yOteBuyLo - Math.min(11, (yOteBuyLo - yOteBuyHi) / 2), p.buyText, p.oteBuyStroke);
+    }
+    if (yNtHi != null && yNtLo != null && yNtLo > yNtHi) {
+      drawBadge('EQ 50% · NO-TRADE', badgeLeftX, yEq, p.eqText, p.eqLine + '66');
     }
 
     // 5. Optional subtle active BUY / SELL POI overlay (right 30% of plot, only if inside range)
@@ -603,8 +1184,13 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
 
   function syncPriceLines(force = false) {
     const z = currentZones;
+    const liveVal = Number.isFinite(currentLivePrice) && currentLivePrice > 0
+      ? currentLivePrice
+      : (activeBar?.close ?? currentCandles[currentCandles.length - 1]?.close);
+    const topBreached = Boolean(z.valid && (z.isBullBreakout || z.isBslSwept || (Number.isFinite(liveVal) && liveVal > z.high)));
+    const botBreached = Boolean(z.valid && (z.isBearBreakdown || z.isSslSwept || (Number.isFinite(liveVal) && liveVal < z.low)));
     const sig = z.valid
-      ? `${z.topName}:${z.high}:${z.eq}:${z.botName}:${z.low}:${z.isBslSwept}:${z.isSslSwept}:${palette.light}`
+      ? `${z.topName}:${z.high}:${z.eq}:${z.botName}:${z.low}:${topBreached}:${botBreached}:${z.isBullBreakout}:${z.isBearBreakdown}:${palette.light}`
       : 'NONE';
     if (!force && sig === priceLinesKey) return;
     priceLinesKey = sig;
@@ -613,15 +1199,15 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
     priceLines = [];
     if (!z.valid || typeof series.createPriceLine !== 'function') return;
 
-    const topSuffix = z.isBslSwept ? (z.isBullBreakout ? ' BREAK' : ' SWEPT') : '';
-    const botSuffix = z.isSslSwept ? (z.isBearBreakdown ? ' BREAK' : ' SWEPT') : '';
+    const topSuffix = topBreached ? (z.isBullBreakout ? ' BREAK' : ' SWEPT') : '';
+    const botSuffix = botBreached ? (z.isBearBreakdown ? ' BREAK' : ' SWEPT') : '';
 
     priceLines.push(series.createPriceLine({
       price: z.high,
       title: `${z.topName}${topSuffix}`,
-      color: palette.sellLine,
+      color: topBreached ? palette.breachLine : palette.sellLine,
       lineWidth: 2,
-      lineStyle: z.isBslSwept ? 2 : 0,
+      lineStyle: topBreached ? 2 : 0,
       axisLabelVisible: true
     }));
     priceLines.push(series.createPriceLine({
@@ -635,9 +1221,9 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
     priceLines.push(series.createPriceLine({
       price: z.low,
       title: `${z.botName}${botSuffix}`,
-      color: palette.buyLine,
+      color: botBreached ? palette.breachLine : palette.buyLine,
       lineWidth: 2,
-      lineStyle: z.isSslSwept ? 2 : 0,
+      lineStyle: botBreached ? 2 : 0,
       axisLabelVisible: true
     }));
   }
@@ -764,6 +1350,9 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
       currentTf = String(tf || 'M15').toUpperCase();
       currentMode = mode === 'MAJOR' ? 'MAJOR' : 'M15';
       currentPois = { buy: buyPoi || null, sell: sellPoi || null };
+      if (Number.isFinite(toFinite(livePrice)) && toFinite(livePrice) > 0) {
+        currentLivePrice = toFinite(livePrice);
+      }
       currentZones = computeDealingRangeZones({
         low,
         high,
@@ -779,6 +1368,9 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
       const normalized = normalizeLightweightCandles(candles, 120, livePrice);
       const first = normalized[0];
       const last = normalized[normalized.length - 1];
+      if (!Number.isFinite(currentLivePrice) && last && Number.isFinite(last.close)) {
+        currentLivePrice = last.close;
+      }
       const nextKey = `${currentMode}:${currentTf}:${normalized.length}:${first?.time}:${last?.time}:${last?.open}:${last?.high}:${last?.low}:${last?.close}`;
       const modeChanged = prevMode !== currentMode;
 
@@ -805,6 +1397,7 @@ export function createDealingRangeChart(element, { onCrosshairChange = null } = 
 
     updateLivePrice(price, timeMs = Date.now()) {
       if (!Number.isFinite(price) || price <= 0 || !currentCandles.length) return;
+      currentLivePrice = price;
       const lastClosed = currentCandles[currentCandles.length - 1];
       if (!lastClosed || !Number.isFinite(lastClosed.time)) return;
 

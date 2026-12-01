@@ -352,13 +352,30 @@ export function computeDynamicRiskSizing({
   edge = null,
   sessionGuard = null,
   verdict = null,
-  macroAlignment = null
+  macroAlignment = null,
+  dailyGuard = null
 } = {}) {
   const safeBase = clamp(Number(baseRiskPct) || 1.5, 0.1, 25);
   const normSide = String(side || 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY';
   const normKind = normalizeKind(kind);
   const isReversalSetup = normKind === 'JUDAS' || normKind === 'SWEEP' || normKind === 'BB';
   const reasons = [];
+
+  // Adaptive Daily Drawdown Circuit Breaker takes highest protective priority
+  if (dailyGuard?.status === 'LOCKED') {
+    const reason = dailyGuard.shortLabel
+      || `Batas harian tercapai (${dailyGuard.lossCount || 0}/${dailyGuard.maxDailySl || 2} SL)`;
+    return {
+      multiplier: 0,
+      baseRiskPct: round(safeBase, 2),
+      suggestedRiskPct: 0,
+      label: 'Kunci · Cooling-Off',
+      shortLabel: 'Kunci · Cooling-Off',
+      tone: 'is-neg',
+      lockedByGuard: true,
+      reasons: [reason]
+    };
+  }
 
   if (sessionGuard?.blocked || verdict?.skip) {
     const blockReason = sessionGuard?.blocked
@@ -377,18 +394,34 @@ export function computeDynamicRiskSizing({
 
   let mult = 1.0;
 
+  if (dailyGuard?.status === 'WARNING') {
+    mult = Math.min(mult, 0.5);
+    reasons.push(dailyGuard.shortLabel || 'Daily Guard: Mode Defensif');
+  }
+
   if (regime && regime.ready) {
-    // Volatility extreme guard
+    // Mapping POI Engine v10 — Hard Shield against VOLATILE_WHIPSAW (ATR Pct >= 85 & ER < 0.32):
+    // 7-year WFA + 2026 Holdout proved VOLATILE_WHIPSAW is pure negative-EV drawdown drag.
+    if (regime.regime === 'VOLATILE_WHIPSAW') {
+      return {
+        multiplier: 0,
+        baseRiskPct: round(safeBase, 2),
+        suggestedRiskPct: 0,
+        label: 'Skip · Pasar Whipsaw',
+        shortLabel: '0× · Whipsaw',
+        tone: 'is-neg',
+        reasons: [`Pasar volatil choppy (ATR ${regime.atrPercentile ?? '≥85'}% · ER ${regime.er ?? '<0.32'})`]
+      };
+    }
+
+    // Volatility extreme guard (when directional ER >= 0.32 — trim size, do not skip clean breakouts)
     if (regime.volState === 'EXTREME') {
       mult *= 0.5;
       reasons.push(`ATR ${regime.atrPercentile}% ekstrem`);
     }
 
     // Regime vs setup fit
-    if (regime.regime === 'VOLATILE_WHIPSAW') {
-      mult = Math.min(mult, 0.5);
-      reasons.push('Pasar volatil choppy');
-    } else if (regime.regime === 'MEAN_REVERSION' && !isReversalSetup) {
+    if (regime.regime === 'MEAN_REVERSION' && !isReversalSetup) {
       mult = Math.min(mult, 0.75);
       reasons.push('Regime sideways');
     } else if (regime.regime === 'TREND_EXPANSION' && isReversalSetup) {
@@ -399,16 +432,8 @@ export function computeDynamicRiskSizing({
         reasons.push('Tren ekspansi aktif');
       }
     }
-
-    // Z-Score anti-chase guard on continuation setups
-    if (!isReversalSetup && Number.isFinite(regime.zScore)) {
-      const chasingHigh = normSide === 'BUY' && regime.zScore >= 1.85;
-      const chasingLow = normSide === 'SELL' && regime.zScore <= -1.85;
-      if (chasingHigh || chasingLow) {
-        mult = Math.min(mult, 0.5);
-        reasons.push(`Harga melar (${regime.zScore > 0 ? '+' : ''}${regime.zScore.toFixed(1)}σ)`);
-      }
-    }
+    // Note (v10 WFA): High-Z continuation retests (+1.85σ BUY / -1.85σ SELL) delivered PF 1.35 (+0.186R)
+    // across 2019–2025, so v10 intentionally preserves full 1.0× sizing on institutional expansion pullbacks.
   }
 
   // Empirical Edge guard (only penalize when enough real samples exist)
@@ -423,11 +448,20 @@ export function computeDynamicRiskSizing({
   }
 
   // Macro USD alignment guard (from Kompas Makro / DXY / US10Y / VIX)
+  if (macroAlignment && (macroAlignment.state === 'NEWS_LOCK' || Number(macroAlignment.riskCap) === 0)) {
+    return {
+      multiplier: 0,
+      baseRiskPct: round(safeBase, 2),
+      suggestedRiskPct: 0,
+      label: 'Tahan · News Lock USD',
+      shortLabel: '0× · News Lock',
+      tone: 'is-neg',
+      reasons: ['News Lock USD aktif']
+    };
+  }
   if (macroAlignment && Number.isFinite(Number(macroAlignment.riskCap)) && Number(macroAlignment.riskCap) < 1) {
     mult = Math.min(mult, Number(macroAlignment.riskCap));
-    if (macroAlignment.state === 'NEWS_LOCK') {
-      reasons.push('News Lock USD aktif');
-    } else if (macroAlignment.state === 'STRONG_HEADWIND') {
+    if (macroAlignment.state === 'STRONG_HEADWIND') {
       reasons.push('Makro USD lawan kuat');
     } else if (macroAlignment.state === 'HEADWIND') {
       reasons.push('Makro USD berlawanan');
@@ -841,7 +875,7 @@ export function evaluateMacroAlignment(macroBridge, side = 'BUY') {
       shortLabel: 'News Lock',
       detail,
       tone: 'is-neg',
-      riskCap: 0.5,
+      riskCap: 0,
       score
     };
   }
@@ -896,6 +930,153 @@ export function evaluateMacroAlignment(macroBridge, side = 'BUY') {
   };
 }
 
+export const DAILY_GUARD_SNAPSHOT_KEY = 'amy_daily_guard_snapshot_v1';
+const DAILY_GUARD_CONFIG_KEY = 'amy_daily_loss_guard_v1';
+const JOURNALS_STORAGE_KEY = 'tradingLibraryManager.journals.v1';
+
+function getWitaTodayKey(nowMs = Date.now()) {
+  const shifted = new Date(Number(nowMs) + (8 * 3600 * 1000));
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getTradeWitaDayKey(trade) {
+  const raw = String(trade?.closedAt || trade?.openedAt || trade?.date || '').trim();
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const ts = Date.parse(raw);
+  if (Number.isFinite(ts)) return getWitaTodayKey(ts);
+  const m = raw.match(/(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : '';
+}
+
+function normalizeDailyGuardState(raw, fallbackDayKey) {
+  if (!raw || typeof raw !== 'object') return null;
+  const status = String(raw.status || 'SAFE').toUpperCase();
+  const lossCount = Math.max(0, Number(raw.lossCount || 0));
+  const maxLosses = Math.max(1, Number(raw.maxLosses || 2));
+  const netUsd = Number(raw.netUsd || 0);
+  const maxLossUsd = Number(raw.maxLossUsd || 0);
+  const dailyLossUsd = Math.max(0, Number(raw.dailyLossUsd ?? (netUsd < 0 ? Math.abs(netUsd) : 0)));
+  const remainingLosses = Math.max(0, Number(raw.remainingLosses ?? Math.max(0, maxLosses - lossCount)));
+  const locked = status === 'LOCKED' || raw.locked === true;
+  const warning = !locked && (status === 'WARNING' || raw.warning === true);
+  const normalizedStatus = locked ? 'LOCKED' : warning ? 'WARNING' : (status === 'OFF' ? 'OFF' : 'SAFE');
+
+  let headline = String(raw.headline || '').trim();
+  let detail = String(raw.detail || '').trim();
+  let shortLabel = 'Batas Aman';
+  if (normalizedStatus === 'LOCKED') {
+    shortLabel = 'Batas Harian Tercapai';
+    if (!headline) headline = 'Daily Circuit Breaker Aktif · Cooling-Off';
+    if (!detail) {
+      detail = maxLossUsd > 0 && dailyLossUsd >= maxLossUsd
+        ? `Rugi hari ini -$${dailyLossUsd.toFixed(0)} mencapai batas -$${maxLossUsd.toFixed(0)}. Hindari entry impulsif hingga besok WITA.`
+        : `${lossCount}/${maxLosses} trade SL hari ini. Disarankan berhenti trading untuk melindungi modal.`;
+    }
+  } else if (normalizedStatus === 'WARNING') {
+    shortLabel = `Sisa ${remainingLosses} SL · 0.5x`;
+    if (!headline) headline = 'Mode Defensif · Sisa 1 Kesempatan Hari Ini';
+    if (!detail) {
+      detail = `Tercatat ${lossCount}/${maxLosses} SL hari ini (Net ${netUsd >= 0 ? '+' : '-'}$${Math.abs(netUsd).toFixed(0)}). Risiko otomatis dipotong 0.5x.`;
+    }
+  }
+
+  return {
+    status: normalizedStatus,
+    locked,
+    warning,
+    dayKey: String(raw.dayKey || fallbackDayKey),
+    lossCount,
+    maxLosses,
+    remainingLosses,
+    netUsd: Number(netUsd.toFixed(2)),
+    dailyLossUsd: Number(dailyLossUsd.toFixed(2)),
+    maxLossUsd: Number(maxLossUsd.toFixed(2)),
+    headline,
+    detail,
+    shortLabel
+  };
+}
+
+/**
+ * Cross-module Adaptive Daily Drawdown Circuit Breaker reader.
+ * Reads live WITA snapshot persisted by Jurnal, or computes directly from
+ * `amy_daily_loss_guard_v1` + `tradingLibraryManager.journals.v1` (excluding backtest-lab).
+ * Automatically resets to SAFE when a new WITA trading day starts.
+ */
+export function readDailyCircuitBreaker(storage = null, nowMs = Date.now()) {
+  const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+  const todayKey = getWitaTodayKey(nowMs);
+  const safeDefault = normalizeDailyGuardState({ status: 'SAFE', dayKey: todayKey, lossCount: 0, maxLosses: 2, netUsd: 0 }, todayKey);
+  if (!store || typeof store.getItem !== 'function') return safeDefault;
+
+  try {
+    const snapRaw = store.getItem(DAILY_GUARD_SNAPSHOT_KEY);
+    if (snapRaw) {
+      const snap = JSON.parse(snapRaw);
+      if (snap && snap.dayKey === todayKey && typeof snap.status === 'string') {
+        return normalizeDailyGuardState(snap, todayKey);
+      }
+    }
+  } catch { /* fallback to direct computation */ }
+
+  try {
+    const cfgRaw = store.getItem(DAILY_GUARD_CONFIG_KEY);
+    const cfg = cfgRaw ? JSON.parse(cfgRaw) : { enabled: true, maxLosses: 2, maxLossUsd: 0 };
+    if (cfg && cfg.enabled === false) {
+      return normalizeDailyGuardState({ status: 'OFF', dayKey: todayKey }, todayKey);
+    }
+    const maxLosses = Math.max(1, Number(cfg?.maxLosses || 2));
+    const maxLossUsd = Math.max(0, Number(cfg?.maxLossUsd || 0));
+
+    const journalsRaw = store.getItem(JOURNALS_STORAGE_KEY);
+    if (!journalsRaw) return normalizeDailyGuardState({ status: 'SAFE', dayKey: todayKey, maxLosses, maxLossUsd }, todayKey);
+    const journals = JSON.parse(journalsRaw);
+    if (!Array.isArray(journals) || !journals.length) {
+      return normalizeDailyGuardState({ status: 'SAFE', dayKey: todayKey, maxLosses, maxLossUsd }, todayKey);
+    }
+
+    let lossCount = 0;
+    let netUsd = 0;
+    for (const j of journals) {
+      if (!j || j.id === 'backtest-lab' || !Array.isArray(j.trades)) continue;
+      for (const t of j.trades) {
+        if (!t || getTradeWitaDayKey(t) !== todayKey) continue;
+        const pnl = Number(t.pnl ?? t.netPnl ?? t.profit ?? 0);
+        if (!Number.isFinite(pnl)) continue;
+        netUsd += pnl;
+        const res = String(t.result || '').toUpperCase();
+        if (res === 'LOSS' || res === 'SL' || (res !== 'WIN' && res !== 'TP' && res !== 'BE' && pnl < -0.001)) {
+          lossCount += 1;
+        }
+      }
+    }
+
+    const dailyLossUsd = netUsd < 0 ? Math.abs(netUsd) : 0;
+    const hitCount = lossCount >= maxLosses;
+    const hitUsd = maxLossUsd > 0 && dailyLossUsd >= maxLossUsd;
+    const nearCount = !hitCount && (maxLosses - lossCount === 1) && lossCount > 0;
+    const nearUsd = !hitUsd && maxLossUsd > 0 && dailyLossUsd >= maxLossUsd * 0.7;
+
+    const status = (hitCount || hitUsd) ? 'LOCKED' : (nearCount || nearUsd) ? 'WARNING' : 'SAFE';
+    return normalizeDailyGuardState({
+      status,
+      dayKey: todayKey,
+      lossCount,
+      maxLosses,
+      remainingLosses: Math.max(0, maxLosses - lossCount),
+      netUsd,
+      dailyLossUsd,
+      maxLossUsd
+    }, todayKey);
+  } catch {
+    return safeDefault;
+  }
+}
+
 if (typeof window !== 'undefined') {
   window.AmyMappingQuant = {
     computeQuantRegime,
@@ -903,6 +1084,9 @@ if (typeof window !== 'undefined') {
     computeDynamicRiskSizing,
     computeQuantHealthScorecard,
     computeMacroGoldBridge,
-    evaluateMacroAlignment
+    evaluateMacroAlignment,
+    readDailyCircuitBreaker,
+    DAILY_GUARD_SNAPSHOT_KEY
   };
 }
+

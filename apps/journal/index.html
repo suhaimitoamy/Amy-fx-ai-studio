@@ -267,8 +267,12 @@
 
           <div class="journal-list jl-ledger-list" id="journalList"></div>
           <div class="empty-state jl-empty-state" id="journalEmpty" hidden>
-            <h3>Belum ada trade</h3>
-            <button class="jl-primary-btn" id="emptyNewJournalBtn" type="button">+ Catat Trade</button>
+            <h3>Belum ada trade tercatat</h3>
+            <p class="jl-empty-sub">Catat trade manual atau scan screenshot history MT5 untuk memulai evaluasi performa dan Daily Loss Guard.</p>
+            <div class="jl-empty-actions">
+              <button class="jl-primary-btn" id="emptyNewJournalBtn" type="button">+ Catat Trade</button>
+              <button class="jl-ghost-btn" id="emptyScanMt5Btn" type="button">Scan MT5</button>
+            </div>
           </div>
         </section>
 
@@ -1201,7 +1205,9 @@
   }
 
   wrapAll();
-  setInterval(wrapAll,1500);
+  setTimeout(wrapAll,1500);
+  setTimeout(wrapAll,4000);
+  setTimeout(wrapAll,8000);
 
   window.__amyfxNotifyAllow=allow;
   window.__amyfxNotifyOpenRoute=openRoute;

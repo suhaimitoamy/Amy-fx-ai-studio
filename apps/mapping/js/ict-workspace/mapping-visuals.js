@@ -184,6 +184,370 @@ function classifyRsiState(val, delta = null, tf = 'M15', period = 14) {
 }
 
 /**
+ * Pure hero headline resolver matching the exact H1 / M15 / M5 structural tabs.
+ * Never claims "H1 + M15 Selaras" unless H1 actually agrees with M15.
+ */
+export function resolveHeroBiasHeadline({
+  h1Dir = 0,
+  m15Dir = 0,
+  m5Dir = 0,
+  isPremiumZone = false,
+  isDiscountZone = false
+} = {}) {
+  const norm = d => (d > 0 ? 1 : d < 0 ? -1 : 0);
+  const h1 = norm(h1Dir);
+  const m15 = norm(m15Dir);
+  const m5 = norm(m5Dir);
+
+  if (m15 === -1 && m5 === -1) {
+    if (h1 === -1) return { cls: 'bias-bearish', text: 'Bearish Tren Kuat · 3/3 TF Selaras' };
+    if (h1 === 1) return { cls: 'bias-bearish', text: 'Bearish M15/M5 · Koreksi ke Demand H1' };
+    return { cls: 'bias-bearish', text: 'Bearish M15 + M5 · H1 Netral' };
+  }
+  if (m15 === 1 && m5 === 1) {
+    if (h1 === 1) return { cls: 'bias-bullish', text: 'Bullish Tren Kuat · 3/3 TF Selaras' };
+    if (h1 === -1) return { cls: 'bias-bullish', text: 'Bullish M15/M5 · Pullback ke Supply H1' };
+    return { cls: 'bias-bullish', text: 'Bullish M15 + M5 · H1 Netral' };
+  }
+  if (h1 === -1 && m15 === -1) {
+    return { cls: 'bias-bearish', text: 'Bearish Dominan · H1 + M15 Selaras' };
+  }
+  if (h1 === 1 && m15 === 1) {
+    return { cls: 'bias-bullish', text: 'Bullish Dominan · H1 + M15 Selaras' };
+  }
+  if (h1 === -1 && m15 === 1) {
+    return { cls: 'bias-pullback', text: 'Pullback Naik M15 · Uji Supply H1' };
+  }
+  if (h1 === 1 && m15 === -1) {
+    return { cls: 'bias-pullback', text: 'Koreksi Turun M15 · Uji Demand H1' };
+  }
+  if (m15 === 1 && isPremiumZone) {
+    return { cls: 'bias-bullish', text: 'Bullish Lokal M15 · Zona Premium' };
+  }
+  if (m15 === -1 && isDiscountZone) {
+    return { cls: 'bias-bearish', text: 'Bearish Lokal M15 · Zona Diskon' };
+  }
+  if (m15 === -1 || h1 === -1) {
+    return { cls: 'bias-bearish', text: 'Bearish · Tekanan Sell Dominan' };
+  }
+  if (m15 === 1 || h1 === 1) {
+    return { cls: 'bias-bullish', text: 'Bullish · Momentum Buy Aktif' };
+  }
+  return { cls: 'bias-neutral', text: 'Netral · Tunggu Break Struktur' };
+}
+
+/**
+ * Resolve one calm, actionable 1-sentence instruction for the Market Context card
+ * combining multi-timeframe structure with Dealing Range Premium/Discount location.
+ */
+export function resolveMarketActionCue({
+  h1Dir = 0,
+  m15Dir = 0,
+  m5Dir = 0,
+  isPremiumZone = false,
+  isDiscountZone = false
+} = {}) {
+  const norm = d => (d > 0 ? 1 : d < 0 ? -1 : 0);
+  const h1 = norm(h1Dir);
+  const m15 = norm(m15Dir);
+  const m5 = norm(m5Dir);
+
+  if (m15 === -1 && (h1 === -1 || m5 === -1)) {
+    if (isPremiumZone) return 'Fokus SELL di area Premium — pantau rejection di Supply terdekat.';
+    if (isDiscountZone) return 'Tren turun aktif — sabar tunggu pullback ke Supply Premium, hindari kejar jual di dasar.';
+    return 'Tren turun aktif — tunggu harga masuk zona Supply Premium sebelum eksekusi SELL.';
+  }
+  if (m15 === 1 && (h1 === 1 || m5 === 1)) {
+    if (isDiscountZone) return 'Fokus BUY di area Diskon — pantau rejection di Demand terdekat.';
+    if (isPremiumZone) return 'Tren naik aktif — sabar tunggu pullback ke Demand Diskon, hindari kejar beli di pucuk.';
+    return 'Tren naik aktif — tunggu harga masuk zona Demand Diskon sebelum eksekusi BUY.';
+  }
+  if (h1 === -1 && m15 === 1) {
+    return 'Koreksi naik jangka pendek — tunggu reaksi di Supply H1 atau konfirmasi MSS M5.';
+  }
+  if (h1 === 1 && m15 === -1) {
+    return 'Koreksi turun jangka pendek — tunggu reaksi di Demand H1 atau konfirmasi MSS M5.';
+  }
+  if (m15 === -1 || h1 === -1) {
+    return 'Condong Bearish — prioritaskan SELL di area Premium dengan konfirmasi M5.';
+  }
+  if (m15 === 1 || h1 === 1) {
+    return 'Condong Bullish — prioritaskan BUY di area Diskon dengan konfirmasi M5.';
+  }
+  return 'Struktur belum searah — tahan entry hingga muncul BOS atau MSS yang jelas.';
+}
+
+/**
+ * Distill Verdict, Session/News Lock, Daily Guard, Zone status, and Counter-Trend state
+ * into ONE unambiguous decision label + ONE primary reason sentence for the POI card.
+ */
+export function resolvePrimaryDecisionReason({
+  side = 'BUY',
+  verdict = null,
+  sessionGuard = null,
+  newsLock = null,
+  dailyGuard = null,
+  zone = null,
+  livePrice = NaN,
+  isInPlay = false,
+  isReacting = false,
+  isTpHit = false,
+  isSlHit = false,
+  isCounterTrend = false,
+  isWrongHalf = false,
+  pct = 50,
+  needRej = false
+} = {}) {
+  const isSell = String(side).toUpperCase() === 'SELL';
+  const sideName = isSell ? 'SELL' : 'BUY';
+  const zoneKindName = zone?.kind ? `${zone.kind} ${zone.tf || ''}`.trim() : (isSell ? 'Supply' : 'Demand');
+  const price = toFinite(livePrice);
+  const zLo = toFinite(zone?.low);
+  const zHi = toFinite(zone?.high);
+  const distToEdge = (Number.isFinite(price) && Number.isFinite(zLo) && Number.isFinite(zHi))
+    ? (isSell ? Math.max(0, zLo - price) : Math.max(0, price - zHi))
+    : NaN;
+
+  // 1. Hard blocks (News Lock, Daily Circuit Breaker, Session Blocked, SL Hit, No Zone / Breached)
+  if (newsLock?.level === 'LOCK') {
+    return {
+      state: 'HOLD',
+      badge: 'TAHAN · NEWS LOCK',
+      reason: newsLock.message || 'Berita berdampak tinggi USD sedang aktif — risiko dikunci 0%.'
+    };
+  }
+  if (dailyGuard?.status === 'HARD_STOP') {
+    return {
+      state: 'HOLD',
+      badge: 'TAHAN · DAILY GUARD',
+      reason: dailyGuard.message || 'Batas rugi harian tercapai — hentikan eksekusi hari ini.'
+    };
+  }
+  if (isSlHit) {
+    return {
+      state: 'HOLD',
+      badge: 'TAHAN · SL TERKENA',
+      reason: `Invalidasi ${sideName} sudah tembus — tunggu struktur dan zona baru terbentuk.`
+    };
+  }
+  if (sessionGuard?.blocked) {
+    return {
+      state: 'HOLD',
+      badge: 'TAHAN · SESI TUTUP',
+      reason: sessionGuard.label || 'Pasar sedang tutup atau rollover spread lebar — hindari entry.'
+    };
+  }
+  if (!zone || zone.breached) {
+    return {
+      state: 'HOLD',
+      badge: 'TAHAN · BELUM ADA ZONA',
+      reason: zone?.breached
+        ? `Zona ${zoneKindName} sudah jebol — tunggu pembentukan zona ${isSell ? 'Supply' : 'Demand'} baru.`
+        : `Belum ada zona ${isSell ? 'Supply' : 'Demand'} valid — tunggu konfirmasi struktur berikutnya.`
+    };
+  }
+
+  // 2. Active TP hit / active runner management
+  if (isTpHit) {
+    return {
+      state: 'READY',
+      badge: 'TARGET TERCAPAI',
+      reason: `Setup ${sideName} telah mencapai TP1 — amankan sebagian profit dan geser SL ke BEP.`
+    };
+  }
+
+  // 3. Verdict SKIP / v10 VOLATILE_WHIPSAW Shield & Off-Killzone Wait
+  if (verdict?.isVolatileWhipsaw) {
+    return {
+      state: 'HOLD',
+      badge: 'TAHAN · PASAR WHIPSAW',
+      reason: 'Volatilitas ekstrem dengan arah acak (whipsaw) — tahan entry hingga struktur kembali bersih.'
+    };
+  }
+  if (verdict?.isAsiaSidewaysWait) {
+    return {
+      state: 'WAIT',
+      badge: 'TAHAN · ASIA SIDEWAYS',
+      reason: 'Mode Asia + NY aktif, tetapi pasar Asia sedang sideways (Mean-Reversion) — tunggu tren berarah (ER ≥ 0,25) searah H1.'
+    };
+  }
+  if (verdict?.isOffKillzone !== false && (verdict?.killzone === 'ASIA_ACCUMULATION' || verdict?.isAsiaAccumulation)) {
+    return {
+      state: 'WAIT',
+      badge: 'TAHAN · AKUMULASI ASIA',
+      reason: 'Sesi Asia adalah fase akumulasi likuiditas — zona M15 siap dipantau sambil menunggu NY COMEX (08:00 NY).'
+    };
+  }
+  if (verdict?.killzone === 'LONDON_MANIPULATION') {
+    return {
+      state: 'WAIT',
+      badge: 'TAHAN · MANIPULASI LONDON',
+      reason: 'Sesi London (02:00–07:00 NY) rawan manipulasi — pantau reaksi zona sambil menunggu NY COMEX (08:00 NY).'
+    };
+  }
+  if (verdict?.killzone === 'PRE_NY_TRAP') {
+    return {
+      state: 'WAIT',
+      badge: 'TAHAN · TRANSISI PRE-NY',
+      reason: 'Jendela 07:00–08:00 NY rawan sapuan palsu jelang rilis makro — tunggu pembukaan NY COMEX 08:00 NY.'
+    };
+  }
+  if (verdict?.killzone === 'POST_COMEX') {
+    return {
+      state: 'WAIT',
+      badge: 'TAHAN · PASCA-COMEX',
+      reason: 'Likuiditas emas menipis pasca penutupan COMEX (13:00 NY) — lindungi profit dan tunggu sesi utama berikutnya.'
+    };
+  }
+  if (verdict?.skip) {
+    if (isCounterTrend) {
+      return {
+        state: 'HOLD',
+        badge: 'TAHAN · LAWAN TREN',
+        reason: `Lawan arus tren utama (H1 + M15) — hanya layak setelah muncul Sweep + MSS ${sideName} M5.`
+      };
+    }
+    const failCheck = Array.isArray(verdict.checks) ? verdict.checks.find(c => !c.ok && !c.warn) : null;
+    return {
+      state: 'HOLD',
+      badge: 'TAHAN · SKIP',
+      reason: failCheck
+        ? `Belum memenuhi syarat scalper (${failCheck.label}) — tunggu setup yang lebih bersih.`
+        : `Rasio risiko/target ${sideName} belum ideal — tunggu zona dengan R:R yang lebih sehat.`
+    };
+  }
+
+  // 4. Upcoming high-impact news warning
+  if (newsLock?.level === 'WARN') {
+    return {
+      state: 'WAIT',
+      badge: 'WASPADA BERITA',
+      reason: newsLock.message || 'Berita USD berdampak tinggi mendekat — kurangi risiko atau tunggu rilis selesai.'
+    };
+  }
+
+  // 5. Active reaction inside / moving out of zone
+  if (isReacting) {
+    return {
+      state: 'READY',
+      badge: `REAKSI ${sideName} AKTIF`,
+      reason: isWrongHalf
+        ? `Harga sudah bergerak menuju target (${pct}%) — jangan tambah posisi baru, kawal SL ke BEP.`
+        : `Reaksi ${sideName} aktif dari ${zoneKindName} — kawal posisi menuju TP1 dan amankan BEP.`
+    };
+  }
+
+  // 6. Verdict READY (Grade A+ / A)
+  const isReadyClass = verdict?.cls === 'is-ready' || verdict?.cls === 'is-ready-sell';
+  if (isReadyClass) {
+    if (isInPlay) {
+      return {
+        state: 'READY',
+        badge: needRej ? 'SIAP · TUNGGU CLOSE REJECTION' : 'SIAP EKSEKUSI',
+        reason: needRej
+          ? `Harga di dalam ${zoneKindName} — entry setelah candle M5 tutup rejection bersih.`
+          : `Harga sedang menguji ${zoneKindName} — semua syarat utama terpenuhi untuk eksekusi ${sideName}.`
+      };
+    }
+    if (Number.isFinite(distToEdge) && distToEdge > 0.25) {
+      return {
+        state: 'WAIT',
+        badge: 'SIAP · TUNGGU PULLBACK',
+        reason: `Setup ${sideName} valid — sabar tunggu harga ${isSell ? 'naik' : 'turun'} $${distToEdge.toFixed(2)} masuk ke ${zoneKindName}.`
+      };
+    }
+    return {
+      state: 'READY',
+      badge: 'SIAP EKSEKUSI',
+      reason: `Struktur, rasio R:R, dan zona ${zoneKindName} selaras untuk rencana ${sideName}.`
+    };
+  }
+
+  // 7. Default WAIT (pullback or confirmation needed)
+  if (isCounterTrend) {
+    return {
+      state: 'WAIT',
+      badge: 'TUNGGU · LAWAN TREN',
+      reason: `Melawan arah tren utama — wajib tunggu Sweep + MSS ${sideName} M5 sebelum masuk.`
+    };
+  }
+  if (isInPlay && needRej) {
+    return {
+      state: 'WAIT',
+      badge: 'TUNGGU REJECTION M5',
+      reason: `Harga di dalam ${zoneKindName} — wajib tunggu close candle rejection ${sideName} sebelum entry.`
+    };
+  }
+  if (Number.isFinite(distToEdge) && distToEdge > 0.25) {
+    return {
+      state: 'WAIT',
+      badge: 'TUNGGU PULLBACK',
+      reason: `Tunggu harga ${isSell ? 'naik' : 'turun'} $${distToEdge.toFixed(2)} ke ${zoneKindName}${needRej ? ' lalu konfirmasi rejection M5' : ''}.`
+    };
+  }
+  const warnCheck = Array.isArray(verdict?.checks) ? verdict.checks.find(c => !c.ok) : null;
+  return {
+    state: 'WAIT',
+    badge: 'TUNGGU KONFIRMASI',
+    reason: warnCheck
+      ? `Pantau ${zoneKindName} — menunggu validasi (${warnCheck.label}).`
+      : `Pantau reaksi harga di sekitar ${zoneKindName} sebelum eksekusi ${sideName}.`
+  };
+}
+
+/**
+ * Format compact, truthful Lot & Risk preview for the primary "Hitung Lot" button.
+ */
+export function formatLotCtaPreview({
+  plan = null,
+  balanceUsd = 0,
+  baseRiskPct = 1.0,
+  verdictSkip = false,
+  newsLocked = false,
+  calculateLotFn = null
+} = {}) {
+  if (!plan || !Number.isFinite(Number(plan.entry)) || !Number.isFinite(Number(plan.sl))) {
+    return { text: '', tone: 'neutral', blocked: false };
+  }
+  const effectiveRisk = (newsLocked || verdictSkip || plan.suggestedRiskPct === 0)
+    ? 0
+    : (Number.isFinite(Number(plan.suggestedRiskPct)) && Number(plan.suggestedRiskPct) > 0
+        ? Number(plan.suggestedRiskPct)
+        : Number(baseRiskPct));
+
+  if (effectiveRisk <= 0) {
+    return { text: '0.00 lot · Tahan', tone: 'hold', blocked: true };
+  }
+  if (typeof calculateLotFn !== 'function' || !Number.isFinite(Number(balanceUsd)) || Number(balanceUsd) <= 0) {
+    return { text: `${effectiveRisk.toFixed(1)}% risiko`, tone: 'neutral', blocked: false };
+  }
+  const calc = calculateLotFn({
+    balance: Number(balanceUsd),
+    riskPercent: effectiveRisk,
+    entry: Number(plan.entry),
+    sl: Number(plan.sl),
+    tp1: Number(plan.tp1) || 0,
+    tp2: Number(plan.tp2) || 0,
+    side: plan.side || 'BUY'
+  });
+  if (!calc || calc.lot <= 0) {
+    return { text: '0.00 lot · Tahan', tone: 'hold', blocked: true };
+  }
+  if (calc.overRisk) {
+    return {
+      text: `${calc.lot.toFixed(2)} lot · Over-risk (${calc.actualRiskPct.toFixed(1)}%)`,
+      tone: 'warn',
+      blocked: false
+    };
+  }
+  return {
+    text: `${calc.lot.toFixed(2)} lot · $${calc.actualRiskAmount.toFixed(0)}`,
+    tone: 'ready',
+    blocked: false
+  };
+}
+
+/**
  * Compute pure data model for the XAU/USD Live card:
  * Real Wilder RSI(14) M15 Gauge + 3-TF Institutional Structure Alignment + ADR Energy.
  */
@@ -895,12 +1259,269 @@ export function renderDealingLadderSvg(model, selectedZone = null) {
   `.trim();
 }
 
+/**
+ * Pure geometry model for the POI Trade Execution Rail (SL -> Entry Zone -> TP1 -> TP2/Runner).
+ * Left-to-right always reads intuitively as Risk (SL) -> Entry Band -> Reward (TP1 -> TP2),
+ * for both BUY and SELL setups, while displaying exact dollar prices and a live price cursor.
+ */
+export function computePoiExecutionRailModel({
+  side = 'BUY',
+  entryLow = NaN,
+  entryHigh = NaN,
+  entryCe = NaN,
+  sl = NaN,
+  tp1 = NaN,
+  tp2 = NaN,
+  livePrice = NaN,
+  rr1 = NaN,
+  rr2 = NaN,
+  tp1Label = 'TP1',
+  tp2Label = 'TP2',
+  triggered = null
+} = {}) {
+  const isSell = String(side).toUpperCase() === 'SELL';
+  const dir = isSell ? -1 : 1;
+  const eLo = toFinite(entryLow);
+  const eHi = toFinite(entryHigh);
+  const lo = Number.isFinite(eLo) && Number.isFinite(eHi) ? Math.min(eLo, eHi) : NaN;
+  const hi = Number.isFinite(eLo) && Number.isFinite(eHi) ? Math.max(eLo, eHi) : NaN;
+  const ce = Number.isFinite(toFinite(entryCe))
+    ? toFinite(entryCe)
+    : (Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : NaN);
+  const slNum = toFinite(sl);
+  const tp1Num = toFinite(tp1);
+  const tp2Num = toFinite(tp2);
+  const liveNum = toFinite(livePrice);
+
+  const hasValidRisk = Number.isFinite(ce) && Number.isFinite(slNum) && (dir * (ce - slNum) > 0.05);
+  const hasValidTp1 = Number.isFinite(ce) && Number.isFinite(tp1Num) && (dir * (tp1Num - ce) > 0.05);
+  if (!hasValidRisk || !hasValidTp1) {
+    return { valid: false, side: isSell ? 'SELL' : 'BUY' };
+  }
+
+  const riskUsd = Math.abs(ce - slNum);
+  const tp1Dist = Math.abs(tp1Num - ce);
+  const hasTp2 = Number.isFinite(tp2Num) && (dir * (tp2Num - tp1Num) > 0.25);
+  const farTarget = hasTp2 ? tp2Num : tp1Num;
+  const totalRewardUsd = Math.abs(farTarget - ce);
+  const totalSpan = Math.max(0.5, riskUsd + totalRewardUsd);
+
+  // Map any price to directional progress from SL (0%) to Far Target (100%)
+  const mapPriceToPct = (price) => {
+    const signedFromSl = dir * (price - slNum);
+    return (signedFromSl / totalSpan) * 100;
+  };
+
+  // Reserve small inner padding (3% .. 97%) so markers never clip against track caps
+  const toTrackPct = (rawPct) => Number((3 + clamp(rawPct, 0, 100) * 0.94).toFixed(2));
+
+  const slPct = toTrackPct(0);
+  const ceRawPct = mapPriceToPct(ce);
+  const cePct = toTrackPct(ceRawPct);
+  const zoneNearPrice = isSell ? hi : lo; // side of entry band closer to SL
+  const zoneFarPrice = isSell ? lo : hi;  // side of entry band closer to TP
+  const zoneStartPct = Number.isFinite(zoneNearPrice)
+    ? toTrackPct(Math.max(0, mapPriceToPct(zoneNearPrice)))
+    : Math.max(slPct, cePct - 2);
+  const zoneEndPct = Number.isFinite(zoneFarPrice)
+    ? toTrackPct(Math.min(100, mapPriceToPct(zoneFarPrice)))
+    : Math.min(97, cePct + 2);
+  const zoneWidthPct = Number(Math.max(2.2, zoneEndPct - zoneStartPct).toFixed(2));
+
+  const tp1Pct = toTrackPct(mapPriceToPct(tp1Num));
+  const tp2Pct = hasTp2 ? toTrackPct(100) : null;
+
+  const computedRr1 = Number.isFinite(toFinite(rr1)) && toFinite(rr1) > 0
+    ? Number(toFinite(rr1).toFixed(1))
+    : Number((tp1Dist / riskUsd).toFixed(1));
+  const computedRr2 = hasTp2
+    ? (Number.isFinite(toFinite(rr2)) && toFinite(rr2) > 0
+        ? Number(toFinite(rr2).toFixed(1))
+        : Number((totalRewardUsd / riskUsd).toFixed(1)))
+    : null;
+
+  let liveRawPct = NaN;
+  let livePct = cePct;
+  let liveState = 'WAIT';
+  let liveTone = 'neutral';
+  let liveStatusText = 'Menunggu harga live';
+  let liveOverflow = 'INSIDE';
+
+  if (Number.isFinite(liveNum) && liveNum > 0) {
+    liveRawPct = mapPriceToPct(liveNum);
+    livePct = toTrackPct(liveRawPct);
+    if (liveRawPct < 0) liveOverflow = 'BELOW_SL';
+    else if (liveRawPct > 100) liveOverflow = 'ABOVE_TP';
+
+    const inZone = Number.isFinite(lo) && Number.isFinite(hi)
+      && liveNum >= lo - 0.25 && liveNum <= hi + 0.25;
+    const pastSl = dir * (liveNum - slNum) <= 0;
+    const pastTp2 = hasTp2 && dir * (liveNum - tp2Num) >= 0;
+    const pastTp1 = dir * (liveNum - tp1Num) >= 0;
+
+    if (pastSl) {
+      liveState = 'SL_BREACHED';
+      liveTone = 'danger';
+      liveStatusText = `Tembus SL (-$${Math.abs(liveNum - slNum).toFixed(2)})`;
+    } else if (pastTp2) {
+      if (triggered === false) {
+        const distFromZoneEdge = isSell ? Math.max(0, lo - liveNum) : Math.max(0, liveNum - hi);
+        const sign = isSell ? '+' : '-';
+        liveState = 'WAIT_PULLBACK';
+        liveTone = 'wait';
+        liveStatusText = `Belum Tersentuh · Harga ${isSell ? 'di bawah' : 'di atas'} TP2 (${sign}$${distFromZoneEdge.toFixed(2)})`;
+      } else {
+        liveState = 'TP2_HIT';
+        liveTone = 'profit';
+        liveStatusText = `Target TP2 tercapai (+${computedRr2.toFixed(1)}R)`;
+      }
+    } else if (pastTp1) {
+      if (triggered === false) {
+        const distFromZoneEdge = isSell ? Math.max(0, lo - liveNum) : Math.max(0, liveNum - hi);
+        const sign = isSell ? '+' : '-';
+        liveState = 'WAIT_PULLBACK';
+        liveTone = 'wait';
+        liveStatusText = `Belum Tersentuh · Harga ${isSell ? 'di bawah' : 'di atas'} TP1 (${sign}$${distFromZoneEdge.toFixed(2)})`;
+      } else {
+        liveState = 'TP1_HIT';
+        liveTone = 'profit';
+        const curR = Math.abs(liveNum - ce) / riskUsd;
+        liveStatusText = `Lewat TP1 (+${curR.toFixed(1)}R) · Kawal BEP`;
+      }
+    } else if (inZone) {
+      liveState = 'IN_ZONE';
+      liveTone = 'active';
+      liveStatusText = `Di Dalam Zona Entry · $${liveNum.toFixed(2)}`;
+    } else {
+      const distFromZoneEdge = isSell
+        ? (liveNum < lo ? lo - liveNum : liveNum - hi)
+        : (liveNum > hi ? liveNum - hi : lo - liveNum);
+      const isApproachingFromProfitSide = dir * (liveNum - ce) > 0;
+      if (isApproachingFromProfitSide) {
+        liveState = 'WAIT_PULLBACK';
+        liveTone = 'wait';
+        const sign = isSell ? '+' : '-';
+        liveStatusText = `Jarak ke Zona ${sign}$${distFromZoneEdge.toFixed(2)}`;
+      } else {
+        liveState = 'RISK_ZONE';
+        liveTone = 'warn';
+        liveStatusText = `Dekat SL ($${Math.abs(liveNum - slNum).toFixed(2)} tersisa)`;
+      }
+    }
+  }
+
+  return {
+    valid: true,
+    side: isSell ? 'SELL' : 'BUY',
+    sl: slNum,
+    entryLow: lo,
+    entryHigh: hi,
+    entryCe: ce,
+    tp1: tp1Num,
+    tp2: hasTp2 ? tp2Num : null,
+    livePrice: Number.isFinite(liveNum) ? liveNum : null,
+    riskUsd: Number(riskUsd.toFixed(2)),
+    riskPips: Math.round(riskUsd * 10),
+    tp1DistUsd: Number(tp1Dist.toFixed(2)),
+    rr1: computedRr1,
+    rr2: computedRr2,
+    slPct,
+    cePct,
+    zoneStartPct,
+    zoneWidthPct,
+    tp1Pct,
+    tp2Pct,
+    hasTp2,
+    tp1Label: String(tp1Label || 'TP1'),
+    tp2Label: String(tp2Label || 'TP2'),
+    livePct,
+    liveOverflow,
+    liveState,
+    liveTone,
+    liveStatusText
+  };
+}
+
+/**
+ * Render the proportional POI Trade Execution Geometry Rail HTML.
+ */
+export function renderPoiExecutionRailHtml(model) {
+  if (!model || !model.valid) return '';
+  const isSell = model.side === 'SELL';
+  const riskWidth = Number(Math.max(0, model.cePct - model.slPct).toFixed(2));
+  const rewardWidth = Number(Math.max(0, (model.hasTp2 ? model.tp2Pct : model.tp1Pct) - model.cePct).toFixed(2));
+  const rrText = model.hasTp2 && Number.isFinite(model.rr2)
+    ? `R:R 1:${model.rr1.toFixed(1)} · DOL 1:${model.rr2.toFixed(1)}`
+    : `R:R 1:${model.rr1.toFixed(1)}`;
+  const liveTagText = Number.isFinite(model.livePrice)
+    ? (model.liveOverflow === 'BELOW_SL'
+        ? `◀ $${model.livePrice.toFixed(2)}`
+        : (model.liveOverflow === 'ABOVE_TP'
+            ? `$${model.livePrice.toFixed(2)} ▶`
+            : `$${model.livePrice.toFixed(2)}`))
+    : '';
+  const alignClass = model.livePct > 82 ? 'is-align-right' : (model.livePct < 18 ? 'is-align-left' : '');
+
+  return `
+    <div class="poi-rail-head">
+      <div class="poi-rail-title-wrap">
+        <span class="poi-rail-kicker">Peta Risiko &amp; Target</span>
+        <span class="poi-rail-sep" aria-hidden="true">·</span>
+        <span class="poi-rail-state is-${escSvg(model.liveTone)}">${escSvg(model.liveStatusText)}</span>
+      </div>
+      <span class="poi-rail-rr">${escSvg(rrText)}</span>
+    </div>
+    <div class="poi-rail-track-wrap" role="img" aria-label="Peta posisi harga ${escSvg(model.side)}: SL ${fmtUsd(model.sl)}, Entry CE ${fmtUsd(model.entryCe)}, TP1 ${fmtUsd(model.tp1)}${model.hasTp2 ? `, TP2 ${fmtUsd(model.tp2)}` : ''}">
+      <div class="poi-rail-track">
+        <span class="poi-rail-seg poi-rail-seg--risk" style="left:${model.slPct}%;width:${riskWidth}%"></span>
+        <span class="poi-rail-seg poi-rail-seg--reward ${isSell ? 'is-sell' : 'is-buy'}" style="left:${model.cePct}%;width:${rewardWidth}%"></span>
+        <span class="poi-rail-zone ${isSell ? 'is-sell' : 'is-buy'}" style="left:${model.zoneStartPct}%;width:${model.zoneWidthPct}%"></span>
+        <span class="poi-rail-tick poi-rail-tick--sl" style="left:${model.slPct}%"></span>
+        <span class="poi-rail-tick poi-rail-tick--ce" style="left:${model.cePct}%"></span>
+        <span class="poi-rail-tick poi-rail-tick--tp1" style="left:${model.tp1Pct}%"></span>
+        ${model.hasTp2 ? `<span class="poi-rail-tick poi-rail-tick--tp2" style="left:${model.tp2Pct}%"></span>` : ''}
+        ${Number.isFinite(model.livePrice) ? `
+          <div class="poi-rail-cursor is-${escSvg(model.liveTone)} ${alignClass}" style="left:${model.livePct}%">
+            <span class="poi-rail-cursor-tag">${escSvg(liveTagText)}</span>
+            <span class="poi-rail-cursor-diamond"></span>
+          </div>
+        ` : ''}
+      </div>
+    </div>
+    <div class="poi-rail-axis">
+      <span class="poi-rail-node poi-rail-node--sl"><em>SL</em><b>${fmtUsd(model.sl)}</b></span>
+      <span class="poi-rail-node poi-rail-node--ce ${isSell ? 'is-sell' : 'is-buy'}"><em>Entry CE</em><b>${fmtUsd(model.entryCe)}</b></span>
+      <span class="poi-rail-node poi-rail-node--tp1"><em>TP1</em><b>${fmtUsd(model.tp1)}</b></span>
+      ${model.hasTp2 ? `<span class="poi-rail-node poi-rail-node--tp2"><em>TP2 DOL</em><b>${fmtUsd(model.tp2)}</b></span>` : ''}
+    </div>
+  `.trim();
+}
+
+/**
+ * Render a 5-segment confluence strength micro-bar next to the numeric score (e.g. 3/5).
+ */
+export function renderConfluenceSegmentsHtml(checks = []) {
+  const list = Array.isArray(checks) && checks.length ? checks.slice(0, 5) : [];
+  const total = Math.max(5, list.length);
+  const segs = [];
+  for (let i = 0; i < total; i += 1) {
+    const c = list[i];
+    const cls = c ? (c.ok ? 'is-pass' : (c.warn ? 'is-warn' : 'is-fail')) : 'is-empty';
+    segs.push(`<span class="poi-conf-seg ${cls}"></span>`);
+  }
+  return segs.join('');
+}
+
 if (typeof window !== 'undefined') {
   window.AmyMappingVisuals = {
     computeWilderRsi,
     computeBiasCompassModel,
     renderBiasCompassSvg,
     computeDealingLadderModel,
-    renderDealingLadderSvg
+    renderDealingLadderSvg,
+    computePoiExecutionRailModel,
+    renderPoiExecutionRailHtml,
+    renderConfluenceSegmentsHtml
   };
 }
+
